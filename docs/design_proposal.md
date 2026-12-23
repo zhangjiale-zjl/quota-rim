@@ -1,6 +1,6 @@
 # QuotaRim — AI 订阅与 API 额度桌面边缘悬浮监控方案设计
 
-> [QuotaRim · 额界](https://github.com/zhangjiale-zjl/quota-rim)
+> [QuotaRim](https://github.com/zhangjiale-zjl/quota-rim)
 > **目标平台**：Windows 10 / 11，使用系统 WebView2。
 > QuotaRim 是面向 Windows 的桌面边缘额度面板，按需监控 GPT 和 Antigravity 两项订阅，以及 DeepSeek 和 OpenAI 的 API 额度或账单。
 
@@ -298,4 +298,4 @@ quota-rim/
 
 从仓库根目录执行 `./scripts/check.ps1 -E2E`，进行静态审计、类型检查、Vitest、前端构建、Rust 格式检查、Clippy、工作区测试、Windows 构建和后台桌面验收。加上 `-Soak` 后，隐藏 WebView2 测试静置 120 秒，每 2 秒检查消息响应，随后检查低内存目标、原生窗口裁剪以及设置窗口的创建与销毁。
 
-[桌面端到端用例](../README.md#后台桌面端到端测试)在独立 Windows 桌面中启动 Tauri 测试宿主。宿主核对线程桌面名称和临时 WebView2 目录，使用正式的前端构建、窗口、IPC、调度器和服务适配器。每次启动通过独立配置目录中的 `DevToolsActivePort` 连接 WebView2。回环服务提供测试响应并记录请求路径、授权匹配结果和取消事件。Codex 与 Antigravity 使用测试进程，授权和外部链接由本地回调记录，凭据库、环境变量读取和开机自启使用测试实现。各用例在 `output/e2e/` 下独立记录结果。
+[桌面端到端用例](development.md#后台桌面端到端测试)在独立 Windows 桌面中启动 Tauri 测试宿主。宿主核对线程桌面名称和临时 WebView2 目录，使用正式的前端构建、窗口、IPC、调度器和服务适配器。每次启动通过独立配置目录中的 `DevToolsActivePort` 连接 WebView2。回环服务提供测试响应并记录请求路径、授权匹配结果和取消事件。Codex 与 Antigravity 使用测试进程，授权和外部链接由本地回调记录，凭据库、环境变量读取和开机自启使用测试实现。各用例在 `output/e2e/` 下独立记录结果。
