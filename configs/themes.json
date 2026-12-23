@@ -1,0 +1,182 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "liquid-glass",
+    "author": "QuotaRim",
+    "colorScheme": "dark",
+    "builtin": true,
+    "name": {
+      "zh-CN": "液态玻璃",
+      "en-US": "Liquid Glass"
+    },
+    "material": {
+      "kind": "liquid-glass",
+      "blurPx": 24,
+      "saturationPct": 160,
+      "panelOpacity": 0.86,
+      "radiusPx": 10,
+      "borderWidthPx": 1,
+      "specularHighlight": true,
+      "barStyle": "smooth"
+    },
+    "palette": {
+      "panelBg": "#0f1522",
+      "panelBorder": "rgba(255, 255, 255, 0.16)",
+      "surfaceHover": "rgba(255, 255, 255, 0.08)",
+      "divider": "rgba(255, 255, 255, 0.11)",
+      "textPrimary": "#f8fafc",
+      "textSecondary": "rgba(226, 232, 240, 0.88)",
+      "textMuted": "rgba(186, 200, 218, 0.82)",
+      "trackBg": "rgba(255, 255, 255, 0.15)",
+      "accent": "#38bdf8",
+      "healthy": "#2dd4bf",
+      "caution": "#fbbf24",
+      "critical": "#fb7185",
+      "shadow": "0 16px 38px -10px rgba(2, 6, 23, 0.52), 0 0 0 1px rgba(15, 23, 42, 0.22)"
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "frosted-mist",
+    "author": "QuotaRim",
+    "colorScheme": "light",
+    "builtin": true,
+    "name": {
+      "zh-CN": "雾面瓷霜",
+      "en-US": "Frosted Mist"
+    },
+    "material": {
+      "kind": "frosted",
+      "blurPx": 30,
+      "saturationPct": 140,
+      "panelOpacity": 0.9,
+      "radiusPx": 10,
+      "borderWidthPx": 1,
+      "specularHighlight": false,
+      "barStyle": "smooth"
+    },
+    "palette": {
+      "panelBg": "#f8fafc",
+      "panelBorder": "rgba(15, 23, 42, 0.16)",
+      "surfaceHover": "rgba(15, 23, 42, 0.06)",
+      "divider": "rgba(15, 23, 42, 0.09)",
+      "textPrimary": "#0f172a",
+      "textSecondary": "#334155",
+      "textMuted": "#475569",
+      "trackBg": "rgba(15, 23, 42, 0.11)",
+      "accent": "#0d9488",
+      "healthy": "#0d9488",
+      "caution": "#d97706",
+      "critical": "#e11d48",
+      "shadow": "0 16px 36px -10px rgba(15, 23, 42, 0.20), 0 0 0 1px rgba(15, 23, 42, 0.08)"
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "tactile-matte",
+    "author": "QuotaRim",
+    "colorScheme": "dark",
+    "builtin": true,
+    "name": {
+      "zh-CN": "工业哑光",
+      "en-US": "Tactile Matte"
+    },
+    "material": {
+      "kind": "solid-matte",
+      "blurPx": 0,
+      "saturationPct": 100,
+      "panelOpacity": 1,
+      "radiusPx": 6,
+      "borderWidthPx": 1,
+      "specularHighlight": false,
+      "barStyle": "segmented"
+    },
+    "palette": {
+      "panelBg": "#151515",
+      "panelBorder": "#303030",
+      "surfaceHover": "#202020",
+      "divider": "#262626",
+      "textPrimary": "#f2f2f2",
+      "textSecondary": "#a3a3a3",
+      "textMuted": "#737373",
+      "trackBg": "#272727",
+      "accent": "#ff5500",
+      "healthy": "#22c55e",
+      "caution": "#facc15",
+      "critical": "#ff3b30",
+      "shadow": "0 18px 36px rgba(0, 0, 0, 0.55)"
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "porcelain-solid",
+    "author": "QuotaRim",
+    "colorScheme": "light",
+    "builtin": true,
+    "name": {
+      "zh-CN": "瑞士白陶",
+      "en-US": "Swiss Porcelain"
+    },
+    "material": {
+      "kind": "solid-matte",
+      "blurPx": 0,
+      "saturationPct": 100,
+      "panelOpacity": 1,
+      "radiusPx": 6,
+      "borderWidthPx": 1,
+      "specularHighlight": false,
+      "barStyle": "minimal-line"
+    },
+    "palette": {
+      "panelBg": "#f5f4ef",
+      "panelBorder": "#d6d3c9",
+      "surfaceHover": "#eae8df",
+      "divider": "#e2dfd5",
+      "textPrimary": "#141413",
+      "textSecondary": "#52524c",
+      "textMuted": "#7a7970",
+      "trackBg": "#dcd9ce",
+      "accent": "#dc2626",
+      "healthy": "#15803d",
+      "caution": "#b45309",
+      "critical": "#dc2626",
+      "shadow": "0 16px 34px rgba(20, 20, 19, 0.14)"
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "obsidian-oled",
+    "author": "QuotaRim",
+    "colorScheme": "dark",
+    "builtin": true,
+    "name": {
+      "zh-CN": "曜石纯黑",
+      "en-US": "Obsidian OLED"
+    },
+    "material": {
+      "kind": "acrylic",
+      "blurPx": 18,
+      "saturationPct": 120,
+      "panelOpacity": 0.94,
+      "radiusPx": 10,
+      "borderWidthPx": 1,
+      "specularHighlight": false,
+      "barStyle": "smooth"
+    },
+    "palette": {
+      "panelBg": "#0a0b0f",
+      "panelBorder": "rgba(255, 255, 255, 0.09)",
+      "surfaceHover": "rgba(255, 255, 255, 0.06)",
+      "divider": "rgba(255, 255, 255, 0.08)",
+      "textPrimary": "#f1f5f9",
+      "textSecondary": "#94a3b8",
+      "textMuted": "#64748b",
+      "trackBg": "rgba(255, 255, 255, 0.09)",
+      "accent": "#2dd4bf",
+      "healthy": "#2dd4bf",
+      "caution": "#f59e0b",
+      "critical": "#fb7185",
+      "shadow": "0 22px 48px rgba(0, 0, 0, 0.72)"
+    }
+  }
+]

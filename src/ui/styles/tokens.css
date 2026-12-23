@@ -1,0 +1,31 @@
+.qr-mono {
+  font-family: 'JetBrains Mono', 'Cascadia Mono', 'Cascadia Code', 'Consolas', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.qr-sans {
+  font-family: 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+}
+
+.qr-stage {
+  --qt-radius: 10px;
+  --qt-border-width: 1px;
+  --qt-blur: 24px;
+  --qt-sat: 160%;
+  --qt-panel-bg: rgba(15, 21, 34, 0.86);
+  --qt-panel-border: rgba(255, 255, 255, 0.16);
+  --qt-row-hover: rgba(255, 255, 255, 0.08);
+  --qt-divider: rgba(255, 255, 255, 0.11);
+  --qt-text-primary: #f8fafc;
+  --qt-text-secondary: rgba(226, 232, 240, 0.88);
+  --qt-text-muted: rgba(186, 200, 218, 0.82);
+  --qt-track-bg: rgba(255, 255, 255, 0.15);
+  --qt-accent: #38bdf8;
+  --qt-accent-soft: rgba(56, 189, 248, 0.16);
+  --qt-healthy: #2dd4bf;
+  --qt-caution: #fbbf24;
+  --qt-critical: #fb7185;
+  --qt-critical-soft: rgba(251, 113, 133, 0.16);
+  --qt-shadow: 0 16px 38px -10px rgba(2, 6, 23, 0.52), 0 0 0 1px rgba(15, 23, 42, 0.22);
+  --qt-input-bg: rgba(8, 11, 18, 0.56);
+}

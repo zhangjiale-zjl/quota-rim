@@ -1,0 +1,18 @@
+{
+  "status": "SUCCESS",
+  "command": {
+    "name": "usage",
+    "data": {
+      "groups": [
+        { "name": "Gemini Models", "buckets": [
+          {"id": "pool-a-short", "window": "5h", "remaining_fraction": 0.95},
+          {"id": "pool-a-long", "window": "weekly", "remaining_fraction": 0.71}
+        ] },
+        { "name": "Other Models", "buckets": [
+          {"id": "pool-b-long", "window": "weekly", "remaining_fraction": 0.08, "reset_time": "2030-01-01T00:00:00Z"},
+          {"id": "pool-b-short", "window": "5h", "remaining_fraction": 0.76, "reset_time": "2030-01-01T00:00:00Z"}
+        ] }
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "plan": "AI Pro",
+  "model_pools": {
+    "Gemini": {
+      "5h": {"pct_used": 36, "window_refreshes_at": "2030-01-01T00:00:00Z"},
+      "weekly": {"remaining_percent": 71, "reset_at": 1900604800}
+    },
+    "External": {
+      "windows": [
+        {"type": "5h", "remainingFraction": 0.82, "resetTime": "2030-01-01T00:00:00Z"},
+        {"type": "weekly", "used_percent": 95, "reset_at": 1900604800000}
+      ]
+    }
+  }
+}

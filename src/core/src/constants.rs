@@ -1,0 +1,23 @@
+use std::time::Duration;
+
+pub const SERVICE: &str = "QuotaRim";
+pub const OPENAI_KEY: &str = "openai_api";
+pub const DEEPSEEK_KEY: &str = "deepseek";
+const HOUR: u64 = 3600;
+pub const FIVE_HOURS: u64 = 5 * HOUR;
+pub const DAY: u64 = 24 * HOUR;
+pub const WEEK: u64 = 7 * DAY;
+pub const FULL: f64 = 100.0;
+pub const CAUTION: f64 = 32.0;
+pub const CRITICAL: f64 = 10.0;
+pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(8);
+pub const MIN_INTERVAL: u64 = 60;
+pub const MAX_INTERVAL: u64 = DAY;
+pub const STALE_AFTER: Duration = Duration::from_secs(MIN_INTERVAL);
+pub const BACKOFF_CAP: Duration = Duration::from_secs(30 * MIN_INTERVAL);
+pub const MAX_RESPONSE_BYTES: usize = 1 << 20;
+pub const MAX_CREDENTIAL_BYTES: usize = 1 << 18;
+pub const MAX_BUCKETS: usize = 128;
+pub const MAX_LABEL_BYTES: usize = 256;
+pub const MIN_PANEL_HEIGHT: u32 = 148;
+pub const MAX_PANEL_HEIGHT: u32 = 960;

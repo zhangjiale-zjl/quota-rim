@@ -1,0 +1,38 @@
+[package]
+name = "quota-rim"
+version = "0.0.1"
+license = "MIT"
+repository = "https://github.com/zhangjiale-zjl/quota-rim"
+description = "Windows desktop sidebar for AI subscription quotas and API balances"
+edition = "2024"
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+parking_lot = "0.12"
+quota-rim-core = { path = "../src/core" }
+serde.workspace = true
+tokio.workspace = true
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-notification = "2"
+
+[target.'cfg(windows)'.dependencies]
+clipboard-win = "5"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_Input_KeyboardAndMouse", "Win32_Security", "Win32_System_Threading"] }
+webview2-com = "0.39"
+windows-core = "0.62"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false }
+serde_json = "1"
+tempfile = "3"
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_StationsAndDesktops"] }

@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuotaRim UI v2 · 可拖拽边缘悬浮 & 多材质主题引擎原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .qr-sans {
+      font-family: 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+    }
+    .qr-mono {
+      font-family: 'JetBrains Mono', 'Cascadia Mono', 'Cascadia Code', 'Consolas', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Desktop Backdrop Modes */
+    .stage-bg-aurora {
+      background:
+        radial-gradient(620px circle at 18% 22%, rgba(56, 189, 248, 0.55), transparent 60%),
+        radial-gradient(540px circle at 82% 28%, rgba(244, 114, 182, 0.52), transparent 58%),
+        radial-gradient(560px circle at 64% 82%, rgba(251, 191, 36, 0.42), transparent 60%),
+        radial-gradient(640px circle at 24% 84%, rgba(99, 102, 241, 0.48), transparent 62%),
+        linear-gradient(135deg, #0f172a 0%, #1e1b4b 48%, #132a2e 100%);
+    }
+    .stage-bg-dark-ide {
+      background: linear-gradient(145deg, #0d1016 0%, #121722 55%, #0c1017 100%);
+    }
+    .stage-bg-bright-desk {
+      background:
+        radial-gradient(580px circle at 20% 15%, rgba(186, 230, 253, 0.72), transparent 60%),
+        radial-gradient(520px circle at 84% 76%, rgba(254, 215, 170, 0.65), transparent 58%),
+        linear-gradient(135deg, #eef2f7 0%, #e4eaf3 50%, #edf0f5 100%);
+    }
+
+    /* Dynamic QuotaRim Widget Shell (uniform 4-corner rounding, crisp desktop proportions) */
+    .qr-widget-shell {
+      position: absolute;
+      overflow: hidden;
+      border-radius: var(--qt-radius, 10px);
+      border: var(--qt-border-width, 1px) solid var(--qt-panel-border);
+      background-color: var(--qt-panel-bg);
+      backdrop-filter: blur(var(--qt-blur, 24px)) saturate(var(--qt-sat, 160%));
+      -webkit-backdrop-filter: blur(var(--qt-blur, 24px)) saturate(var(--qt-sat, 160%));
+      box-shadow: var(--qt-shadow);
+      color: var(--qt-text-primary);
+      transform-origin: right var(--pivot-y, 50%);
+    }
+    #desktop-stage.is-dragging,
+    #desktop-stage.is-dragging * {
+      cursor: grabbing !important;
+    }
+    .qr-widget-shell.is-dragging,
+    #edge-rail-zone.is-dragging {
+      transition: none !important;
+      cursor: grabbing !important;
+    }
+
+    .qr-widget-shell[data-specular="true"]::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: 2;
+      background:
+        radial-gradient(
+          220px circle at var(--mx, 28%) var(--my, 18%),
+          rgba(255, 255, 255, 0.11) 0%,
+          rgba(255, 255, 255, 0.03) 45%,
+          transparent 72%
+        ),
+        linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.09) 0%,
+          rgba(255, 255, 255, 0.01) 36%,
+          transparent 64%,
+          rgba(255, 255, 255, 0.04) 100%
+        );
+    }
+
+    .qr-widget-shell[data-material="liquid-glass"] {
+      box-shadow:
+        var(--qt-shadow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .qr-widget-shell[data-material="solid-matte"] {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    .qr-widget-content {
+      position: relative;
+      z-index: 3;
+    }
+
+    /* Ultra-compact Edge Rail */
+    .qr-edge-rail {
+      background-color: var(--qt-panel-bg);
+      height: 49px;
+      overflow: hidden;
+      border: var(--qt-border-width, 1px) solid var(--qt-panel-border);
+    }
+    .dock-right .qr-edge-rail {
+      border-right-width: 0;
+    }
+    .dock-left .qr-edge-rail {
+      border-left-width: 0;
+    }
+    .qr-edge-rail.is-dragging {
+      transition: none !important;
+    }
+
+    .qr-row-item {
+      transition: background-color 140ms ease;
+    }
+    .qr-row-item:hover {
+      background-color: var(--qt-row-hover);
+    }
+
+    #desktop-stage {
+      --reveal: 125ms cubic-bezier(0.25, 0.65, 0.3, 1);
+      --dismiss: 120ms cubic-bezier(0.32, 0, 0.65, 1);
+    }
+    #edge-rail-zone {
+      width: 10px;
+      height: 60px;
+      opacity: 1;
+      transition: opacity var(--dismiss);
+    }
+    .dock-right #edge-rail-zone { justify-content: flex-end; }
+    .dock-left #edge-rail-zone { justify-content: flex-start; }
+    #edge-rail-zone.rail-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--reveal);
+    }
+    .dock-left .qr-widget-shell { transform-origin: left var(--pivot-y, 50%); }
+    .drawer-open {
+      transform: scale(1);
+      opacity: 1;
+      visibility: visible;
+      transition: transform 190ms cubic-bezier(0.2, 0.84, 0.26, 1), opacity var(--reveal);
+    }
+    .drawer-closed {
+      transform: scale(0.965);
+      opacity: 0;
+      visibility: hidden;
+      transition: transform var(--dismiss), opacity var(--dismiss), visibility 0s linear 120ms;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #edge-rail-zone, #edge-rail-zone.rail-hidden, .qr-widget-shell {
+        transition: none;
+      }
+    }
+
+    /* Magnetic Snap Glow Indicator when dragging across stage */
+    .snap-guide {
+      position: absolute;
+      top: 12px;
+      bottom: 12px;
+      width: 6px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.85);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.8);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 140ms ease;
+      z-index: 25;
+    }
+    .snap-guide.active {
+      opacity: 1;
+    }
+
+    /* Segmented Hardware Bar */
+    .seg-bar {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 2px;
+      height: 7px;
+    }
+    .seg-cell {
+      border-radius: 1px;
+      transition: background-color 200ms ease;
+    }
+
+    .ticks-5h {
+      background-image: linear-gradient(
+        to right,
+        transparent calc(20% - 1px), rgba(0, 0, 0, 0.35) calc(20% - 1px), rgba(0, 0, 0, 0.35) 20%, transparent 20%,
+        transparent calc(40% - 1px), rgba(0, 0, 0, 0.35) calc(40% - 1px), rgba(0, 0, 0, 0.35) 40%, transparent 40%,
+        transparent calc(60% - 1px), rgba(0, 0, 0, 0.35) calc(60% - 1px), rgba(0, 0, 0, 0.35) 60%, transparent 60%,
+        transparent calc(80% - 1px), rgba(0, 0, 0, 0.35) calc(80% - 1px), rgba(0, 0, 0, 0.35) 80%, transparent 80%
+      );
+    }
+
+    @keyframes pulse-crit {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.42; }
+    }
+    .pulse-crit {
+      animation: pulse-crit 1.3s ease-in-out infinite;
+    }
+
+    .qr-scroll::-webkit-scrollbar { width: 4px; }
+    .qr-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.32); border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0 min-h-screen qr-sans">
+  <div class="max-w-6xl mx-auto p-4 sm:p-5 space-y-4 min-w-0">
+
+    <!-- ===============================================================
+         1. COMPACT TOP BAR + 6 MATERIAL PRESETS
+       =============================================================== -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base font-semibold tracking-tight text-[var(--foreground)]">QuotaRim UI v2 · 真实可拖拽边缘悬浮窗 & 多材质主题原型</h1>
+            <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] qr-mono">Theme Schema v1</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            现在支持<strong class="text-[var(--foreground)]">直接按住边缘胶囊或悬浮窗顶栏上下拖动位置、横向拖到另一侧自动磁吸贴边</strong>；展开面板严格从你当前拖到的边缘同高度就地滑出。
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button id="btn-lang" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium transition qr-mono">语言: 中文 (时区自动)</button>
+          <button id="btn-dock" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium transition">停靠: 右边缘</button>
+          <button id="btn-collapse" class="px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium transition">收起为边缘条</button>
+        </div>
+      </div>
+
+      <!-- 5 Curated Material Presets -->
+      <div id="preset-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+
+      <!-- Desktop Backdrop & Mode Switchers -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-[var(--border)] text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)] mr-1">桌面背景:</span>
+          <button data-bg="aurora" class="btn-bg px-2.5 py-1 rounded-md border border-[var(--border)] transition">彩绘壁纸 (验玻璃)</button>
+          <button data-bg="dark-ide" class="btn-bg px-2.5 py-1 rounded-md border border-[var(--border)] transition">深色代码区</button>
+          <button data-bg="bright-desk" class="btn-bg px-2.5 py-1 rounded-md border border-[var(--border)] transition">浅色桌面</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)] mr-1">视图密度:</span>
+          <button data-density="minimal" class="btn-density px-2.5 py-1 rounded-md border border-[var(--border)] font-medium transition">极简模式 (单行)</button>
+          <button data-density="full" class="btn-density px-2.5 py-1 rounded-md border border-[var(--border)] font-medium transition">全量模式</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)] mr-1">数据状态:</span>
+          <button data-scenario="normal" class="btn-scen px-2.5 py-1 rounded-md border border-[var(--border)] transition">日常</button>
+          <button data-scenario="alert" class="btn-scen px-2.5 py-1 rounded-md border border-[var(--border)] transition">5h 告急/限流</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===============================================================
+         2. FULL-WIDTH SIMULATED WINDOWS DESKTOP (True Screen Edges!)
+       =============================================================== -->
+    <section
+      id="desktop-stage"
+      class="stage-bg-aurora dock-right relative w-full h-[540px] rounded-2xl overflow-hidden border border-[var(--border)] select-none"
+    >
+      <!-- Magnetic Edge Snap Guides -->
+      <div id="snap-guide-left" class="snap-guide" style="left: 4px;"></div>
+      <div id="snap-guide-right" class="snap-guide" style="right: 4px;"></div>
+
+      <!-- Desktop Backdrops -->
+      <div id="stage-decor-aurora" class="absolute inset-0 pointer-events-none">
+        <div class="absolute top-12 left-10 w-56 h-56 rounded-full opacity-35 blur-2xl" style="background: linear-gradient(135deg, #38bdf8, #a855f7);"></div>
+        <div class="absolute bottom-14 right-28 w-72 h-72 rounded-full opacity-35 blur-2xl" style="background: linear-gradient(135deg, #fb7185, #f59e0b);"></div>
+        <div class="absolute top-10 left-10 text-white/85">
+          <div class="text-5xl font-light tracking-tight qr-mono">18:22</div>
+          <div class="text-xs tracking-wider uppercase opacity-75 mt-1">Simulated Desktop · Drag Widget Along Edge or Across Sides</div>
+        </div>
+      </div>
+
+      <div id="stage-decor-ide" class="hidden absolute inset-5 bottom-12 rounded-xl overflow-hidden border border-white/10 bg-[#0f131b]/95 pointer-events-none">
+        <div class="h-8 px-3 flex items-center gap-2 border-b border-white/10 text-xs text-slate-400 qr-mono">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500/60"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400/60"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/60"></span>
+          <span class="ml-2">window_dock.rs — quota-rim</span>
+        </div>
+        <div class="p-5 text-xs leading-6 text-slate-400 qr-mono opacity-80">
+          <div>// 真实 Windows 桌面版本行为：</div>
+          <div>// 1. 按住边缘胶囊或顶栏拖拽 → 实时跟随鼠标移动，松手自动磁吸至最近左/右屏幕边缘</div>
+          <div>// 2. 展开面板与边缘胶囊共享同一垂直锚点，绝不跳位、绝不抢占 IDE 键盘焦点</div>
+        </div>
+      </div>
+
+      <div id="stage-decor-bright" class="hidden absolute inset-0 pointer-events-none">
+        <div class="absolute top-10 left-10 text-slate-800/80">
+          <div class="text-5xl font-light tracking-tight qr-mono">18:22</div>
+          <div class="text-xs tracking-wider uppercase opacity-65 mt-1">Minimal Light Desktop</div>
+        </div>
+      </div>
+
+      <!-- Collapsed Hint (tracks exact edge rail Y coordinate!) -->
+      <div id="collapsed-hint" class="hidden absolute z-10 pointer-events-none transition-opacity duration-150">
+        <div id="collapsed-hint-text" class="px-3 py-1.5 rounded-lg text-xs font-medium shadow-lg backdrop-blur-md bg-black/75 text-white border border-white/15 whitespace-nowrap">
+          悬停展开 · 按住可上下/跨边拖拽
+        </div>
+      </div>
+
+      <!-- Edge rail and panel share a single position on the stage. -->
+      <div
+        id="edge-rail-zone"
+        class="absolute z-40 flex items-center cursor-default"
+        title="悬停展开，按住上下拖动或横拖至对侧边缘磁吸"
+      >
+        <div
+          id="edge-rail"
+          class="qr-edge-rail w-[8px] py-[6px] flex flex-col items-center justify-center rounded-l-[5px]"
+        >
+          <div id="rail-bars" class="flex flex-col items-center gap-[3px]"></div>
+        </div>
+      </div>
+
+      <!-- EXPANDED QUOTARIM WIDGET (Anchored at exact edge rail Y, uniform 4-corner radius!) -->
+      <aside
+        id="qr-widget"
+        class="qr-widget-shell drawer-open z-30"
+        style="width: 268px;"
+      >
+        <div class="qr-widget-content qr-text-protect flex flex-col max-h-[490px]">
+          <!-- Draggable Header Bar -->
+          <div
+            id="widget-drag-handle"
+            class="px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-default"
+            style="border-bottom: 1px solid var(--qt-divider);"
+            title="按住顶栏可自由上下拖动或拖至对侧屏幕边缘磁吸"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="opacity-45 qr-mono text-xs" title="可拖拽">⋮⋮</span>
+              <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--qt-accent);"></span>
+              <span class="text-xs font-semibold tracking-tight truncate">QuotaRim</span>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0" data-no-drag="true">
+              <button
+                id="widget-density-toggle"
+                class="px-2 py-0.5 rounded-md text-xs font-medium transition cursor-pointer"
+                style="background: var(--qt-row-hover); color: var(--qt-text-primary); border: 1px solid var(--qt-divider);"
+              >
+                全量
+              </button>
+              <button
+                id="widget-pin-btn"
+                class="w-6 h-6 rounded-md flex items-center justify-center transition opacity-75 hover:opacity-100 cursor-pointer"
+                title="钉选固定"
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="widget-body" class="overflow-y-auto qr-scroll"></div>
+
+          <div class="px-3.5 py-2 flex items-center justify-between text-xs qr-mono" style="border-top: 1px solid var(--qt-divider); color: var(--qt-text-muted);">
+            <span id="footer-left">每 3m 刷新</span>
+            <span id="footer-pos">右侧 · 50%</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Bottom Status Pill inside stage -->
+      <div class="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs pointer-events-none">
+        <span id="stage-material-caption" class="px-2.5 py-1 rounded-full backdrop-blur-md bg-black/45 text-white/90 border border-white/15 qr-mono"></span>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         3. BOTTOM STUDIO PANEL (Theme Customizer | Order & Refresh | JSON SDK)
+       =============================================================== -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+      <div class="grid grid-cols-3 border-b border-[var(--border)] text-xs font-medium">
+        <button data-tab="customize" class="studio-tab py-2.5 text-center transition">自定义材质与几何</button>
+        <button data-tab="order" class="studio-tab py-2.5 text-center transition">显隐、排序与刷新周期</button>
+        <button data-tab="sdk" class="studio-tab py-2.5 text-center transition">可扩展主题开发接口 (JSON)</button>
+      </div>
+
+      <!-- TAB 1: Material & Geometry Studio -->
+      <div id="tab-customize" class="p-4 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+        <div class="space-y-2.5">
+          <div class="font-semibold text-[var(--foreground)]">材质与倒角精调</div>
+
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[var(--muted-foreground)] w-24">面板模糊</span>
+            <input id="rng-blur" type="range" min="0" max="36" value="26" class="flex-1 accent-[var(--primary)]" />
+            <span id="val-blur" class="qr-mono w-10 text-right">26px</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[var(--muted-foreground)] w-24">面板透明度</span>
+            <input id="rng-opacity" type="range" min="14" max="100" value="20" class="flex-1 accent-[var(--primary)]" />
+            <span id="val-opacity" class="qr-mono w-10 text-right">20%</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[var(--muted-foreground)] w-24">圆角倒角</span>
+            <input id="rng-radius" type="range" min="4" max="18" value="10" class="flex-1 accent-[var(--primary)]" />
+            <span id="val-radius" class="qr-mono w-10 text-right">10px</span>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="font-semibold text-[var(--foreground)]">进度条与强调色</div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="text-[var(--muted-foreground)]">进度条形态</span>
+            <div class="flex items-center gap-1">
+              <button data-bar="smooth" class="btn-bar px-2.5 py-1 rounded border border-[var(--border)]">圆润</button>
+              <button data-bar="segmented" class="btn-bar px-2.5 py-1 rounded border border-[var(--border)]">分格块</button>
+              <button data-bar="minimal-line" class="btn-bar px-2.5 py-1 rounded border border-[var(--border)]">极细线</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="text-[var(--muted-foreground)]">主题强调色</span>
+            <div id="accent-swatches" class="flex items-center gap-1.5"></div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3">
+            <button id="btn-reset-preset" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">还原预设默认</button>
+            <button id="btn-export-json" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium transition">查看/导出主题 JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Visibility, Drag-to-Reorder, Sort Presets & Refresh -->
+      <div id="tab-order" class="hidden p-4 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-[var(--foreground)]">自由拖拽排序与显示项（同步影响悬浮窗与边缘色带）</span>
+            <button id="btn-order-reset" class="text-[var(--primary)] font-medium hover:underline">还原默认</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button data-sort-preset="subs" class="btn-sort-preset px-2.5 py-1 rounded border border-[var(--border)] transition">订阅优先</button>
+            <button data-sort-preset="apis" class="btn-sort-preset px-2.5 py-1 rounded border border-[var(--border)] transition">API 优先</button>
+            <button data-sort-preset="alpha" class="btn-sort-preset px-2.5 py-1 rounded border border-[var(--border)] transition">名称 A–Z</button>
+            <button data-sort-preset="urgency" class="btn-sort-preset px-2.5 py-1 rounded border border-[var(--border)] transition">按紧缺度自动置顶</button>
+          </div>
+          <div id="order-hint" class="text-[var(--muted-foreground)]">按住任意行上下拖动即可自由重排顺序（无需上下箭头按钮）</div>
+          <div id="order-list" class="space-y-1.5"></div>
+        </div>
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--foreground)]">自定义后台刷新周期</span>
+            <span id="refresh-val-label" class="qr-mono text-[var(--muted-foreground)]">3 分钟</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-ref="1" class="btn-ref px-3 py-1 rounded border border-[var(--border)] qr-mono">1m</button>
+            <button data-ref="3" class="btn-ref px-3 py-1 rounded border border-[var(--border)] qr-mono">3m</button>
+            <button data-ref="5" class="btn-ref px-3 py-1 rounded border border-[var(--border)] qr-mono">5m</button>
+            <button data-ref="10" class="btn-ref px-3 py-1 rounded border border-[var(--border)] qr-mono">10m</button>
+            <input id="input-custom-ref" type="number" min="1" max="60" value="3" class="w-20 px-2 py-1 rounded border border-[var(--border)] bg-transparent qr-mono text-right" />
+            <span class="text-[var(--muted-foreground)]">分钟</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            语言默认按系统时区自动识别（如 <code class="qr-mono">Asia/Shanghai</code> / <code class="qr-mono">China Standard Time</code> 默认简体中文；非中文时区默认 English），可随时在设置中手动切换并热更新托盘菜单。
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 3: Extensible Theme Interface JSON -->
+      <div id="tab-sdk" class="hidden p-4 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-semibold text-[var(--foreground)]">QuotaRimTheme v1 主题开发契约（放入 %APPDATA%\QuotaRim\themes\*.json 即可自动识别）</span>
+          <button id="btn-copy-json" class="px-2.5 py-1 rounded-md border border-[var(--border)] font-medium hover:opacity-85">复制 JSON</button>
+        </div>
+        <pre id="theme-json-preview" class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] qr-mono text-xs leading-5 overflow-auto max-h-[280px] text-[var(--foreground)]"></pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const THEME_PRESETS = {
+      'liquid-glass': {
+        schemaVersion: 1, id: 'liquid-glass',
+        name: { 'zh-CN': '烟熏液态玻璃', 'en-US': 'Smoked Glass' },
+        tag: { 'zh-CN': '高对比全场景清晰', 'en-US': 'High Contrast Glass' },
+        swatch: 'linear-gradient(135deg, #101828 58%, #38bdf8 100%)',
+        colorScheme: 'dark',
+        material: { kind: 'liquid-glass', blurPx: 24, saturationPct: 160, panelOpacity: 0.86, radiusPx: 10, borderWidthPx: 1, specularHighlight: true, barStyle: 'smooth' },
+        palette: { panelBgHex: '#0f1522', panelBorder: 'rgba(255, 255, 255, 0.16)', surfaceHover: 'rgba(255, 255, 255, 0.08)', divider: 'rgba(255, 255, 255, 0.11)', textPrimary: '#f8fafc', textSecondary: 'rgba(226, 232, 240, 0.88)', textMuted: 'rgba(186, 200, 218, 0.82)', trackBg: 'rgba(255, 255, 255, 0.15)', accent: '#38bdf8', healthy: '#2dd4bf', caution: '#fbbf24', critical: '#fb7185', shadow: '0 16px 38px -10px rgba(2, 6, 23, 0.52), 0 0 0 1px rgba(15, 23, 42, 0.22)' }
+      },
+      'frosted-mist': {
+        schemaVersion: 1, id: 'frosted-mist',
+        name: { 'zh-CN': '雾面瓷霜', 'en-US': 'Frosted Mist' },
+        tag: { 'zh-CN': '温润白磨砂', 'en-US': 'Soft Frosted' },
+        swatch: 'linear-gradient(135deg, #f8fafc, #e2e8f0)',
+        colorScheme: 'light',
+        material: { kind: 'frosted', blurPx: 30, saturationPct: 140, panelOpacity: 0.90, radiusPx: 10, borderWidthPx: 1, specularHighlight: false, barStyle: 'smooth' },
+        palette: { panelBgHex: '#f8fafc', panelBorder: 'rgba(15, 23, 42, 0.16)', surfaceHover: 'rgba(15, 23, 42, 0.06)', divider: 'rgba(15, 23, 42, 0.09)', textPrimary: '#0f172a', textSecondary: '#334155', textMuted: '#475569', trackBg: 'rgba(15, 23, 42, 0.11)', accent: '#0d9488', healthy: '#0d9488', caution: '#d97706', critical: '#e11d48', shadow: '0 16px 36px -10px rgba(15, 23, 42, 0.20), 0 0 0 1px rgba(15, 23, 42, 0.08)' }
+      },
+      'tactile-matte': {
+        schemaVersion: 1, id: 'tactile-matte',
+        name: { 'zh-CN': '工业哑光', 'en-US': 'Tactile Matte' },
+        tag: { 'zh-CN': '硬朗实色·分格', 'en-US': 'Solid Hardware' },
+        swatch: 'linear-gradient(135deg, #161616 65%, #ff5500 65%)',
+        colorScheme: 'dark',
+        material: { kind: 'solid-matte', blurPx: 0, saturationPct: 100, panelOpacity: 1.0, radiusPx: 6, borderWidthPx: 1, specularHighlight: false, barStyle: 'segmented' },
+        palette: { panelBgHex: '#151515', panelBorder: '#303030', surfaceHover: '#202020', divider: '#262626', textPrimary: '#f2f2f2', textSecondary: '#a3a3a3', textMuted: '#737373', trackBg: '#272727', accent: '#ff5500', healthy: '#22c55e', caution: '#facc15', critical: '#ff3b30', shadow: '0 18px 36px rgba(0, 0, 0, 0.55)' }
+      },
+      'porcelain-solid': {
+        schemaVersion: 1, id: 'porcelain-solid',
+        name: { 'zh-CN': '瑞士白陶', 'en-US': 'Swiss Porcelain' },
+        tag: { 'zh-CN': '纯实色·极细线', 'en-US': 'Solid Paper' },
+        swatch: 'linear-gradient(135deg, #f4f3ee 68%, #18181b 68%)',
+        colorScheme: 'light',
+        material: { kind: 'solid-matte', blurPx: 0, saturationPct: 100, panelOpacity: 1.0, radiusPx: 6, borderWidthPx: 1, specularHighlight: false, barStyle: 'minimal-line' },
+        palette: { panelBgHex: '#f5f4ef', panelBorder: '#d6d3c9', surfaceHover: '#eae8df', divider: '#e2dfd5', textPrimary: '#141413', textSecondary: '#52524c', textMuted: '#7a7970', trackBg: '#dcd9ce', accent: '#dc2626', healthy: '#15803d', caution: '#b45309', critical: '#dc2626', shadow: '0 16px 34px rgba(20, 20, 19, 0.14)' }
+      },
+      'obsidian-oled': {
+        schemaVersion: 1, id: 'obsidian-oled',
+        name: { 'zh-CN': '曜石纯黑', 'en-US': 'Obsidian OLED' },
+        tag: { 'zh-CN': '极暗低噪', 'en-US': 'Deep OLED' },
+        swatch: 'linear-gradient(135deg, #090a0d 65%, #2dd4bf 65%)',
+        colorScheme: 'dark',
+        material: { kind: 'acrylic', blurPx: 18, saturationPct: 120, panelOpacity: 0.94, radiusPx: 10, borderWidthPx: 1, specularHighlight: false, barStyle: 'smooth' },
+        palette: { panelBgHex: '#0a0b0f', panelBorder: 'rgba(255, 255, 255, 0.09)', surfaceHover: 'rgba(255, 255, 255, 0.05)', divider: 'rgba(255, 255, 255, 0.07)', textPrimary: '#f1f5f9', textSecondary: '#94a3b8', textMuted: '#64748b', trackBg: 'rgba(255, 255, 255, 0.09)', accent: '#2dd4bf', healthy: '#2dd4bf', caution: '#f59e0b', critical: '#fb7185', shadow: '0 22px 48px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06)' }
+      }
+    };
+
+    const ACCENT_PALETTE = ['#38bdf8', '#2dd4bf', '#ff5500', '#f472b6', '#a78bfa', '#22c55e', '#dc2626'];
+
+    const DATA_SCENARIOS = {
+      normal: {
+        gpt:        { id: 'gpt',        kind: 'sub', name: 'GPT',      fullName: 'GPT / Codex', plan: 'Plus',        used5h: 22, used7d: 42, reset5h: '2h 14m', limited: false },
+        agy:        { id: 'agy',        kind: 'sub', name: 'Antigravity', fullName: 'Antigravity', plan: 'AI Pro',      used5h: 36, used7d: 29, reset5h: '1h 27m', limited: false },
+        deepseek:   { id: 'deepseek',   kind: 'api', name: 'DeepSeek', fullName: 'DeepSeek API', badge: 'Wallet',     currency: '¥', value: 84.20, sub1: '充值 ¥80.00', sub2: '赠送 ¥4.20', usedRatio: 18 },
+        openai_api: { id: 'openai_api', kind: 'api', name: 'OpenAI',   fullName: 'OpenAI API',   badge: 'Admin',      currency: '$', value: 18.42, budget: 50, sub1: '预算 $50', sub2: '今日 +$1.35', usedRatio: 37 }
+      },
+      alert: {
+        gpt:        { id: 'gpt',        kind: 'sub', name: 'GPT',      fullName: 'GPT / Codex', plan: 'Plus',        used5h: 100, used7d: 78, reset5h: '42m', limited: true },
+        agy:        { id: 'agy',        kind: 'sub', name: 'Antigravity', fullName: 'Antigravity', plan: 'AI Pro',      used5h: 88, used7d: 72, reset5h: '31m', limited: false },
+        deepseek:   { id: 'deepseek',   kind: 'api', name: 'DeepSeek', fullName: 'DeepSeek API', badge: 'Wallet',     currency: '¥', value: 6.40,  sub1: '充值 ¥6.40', sub2: '赠送 ¥0.00', usedRatio: 86 },
+        openai_api: { id: 'openai_api', kind: 'api', name: 'OpenAI',   fullName: 'OpenAI API',   badge: 'Admin',      currency: '$', value: 44.80, budget: 50, sub1: '预算 $50', sub2: '今日 +$7.10', usedRatio: 90 }
+      }
+    };
+
+    const I18N = {
+      'zh-CN': {
+        toFull: '全量', toMinimal: '极简', subsHeader: '订阅额度', apiHeader: 'API 额度',
+        limitHit: '5h 限流', refreshFmt: (m) => `每 ${m}m 刷新`, remainingPrefix: '剩余',
+        w5h: '5h', w7d: '7d', dockRight: '停靠: 右边缘', dockLeft: '停靠: 左边缘',
+        sideRight: '右侧', sideLeft: '左侧', collapse: '收起为边缘条', expand: '展开面板',
+        langBtn: '语言: 中文 (时区自动)', emptyHint: '所有项目已隐藏，请在下方重新勾选'
+      },
+      'en-US': {
+        toFull: 'Full', toMinimal: 'Mini', subsHeader: 'SUBSCRIPTIONS', apiHeader: 'API CREDITS',
+        limitHit: '5h Limit', refreshFmt: (m) => `Every ${m}m`, remainingPrefix: 'Left',
+        w5h: '5h', w7d: '7d', dockRight: 'Dock: Right', dockLeft: 'Dock: Left',
+        sideRight: 'Right', sideLeft: 'Left', collapse: 'Collapse Rail', expand: 'Expand HUD',
+        langBtn: 'Lang: English', emptyHint: 'All providers hidden. Re-enable below.'
+      }
+    };
+
+    // State (defaults to Minimal Mode + Liquid Glass)
+    let activePresetId = 'liquid-glass';
+    let currentTheme = structuredClone(THEME_PRESETS['liquid-glass']);
+    let density = 'minimal';
+    let scenario = 'normal';
+    let stageBg = 'aurora';
+    let dockSide = 'right';
+    let dockYRatio = 0.5; // 0.08 ~ 0.92 vertical anchor along screen edge!
+    let lang = 'zh-CN';
+    let refreshMinutes = 3;
+    let isOpen = true;
+    let isPinned = false;
+    let activeTab = 'order';
+    let sortMode = 'custom';
+    let providerOrder = ['gpt', 'agy', 'deepseek', 'openai_api'];
+    let visibleMap = { gpt: true, agy: true, deepseek: true, openai_api: true };
+    const ORDER_PRESETS = {
+      subs: ['gpt', 'agy', 'deepseek', 'openai_api'],
+      apis: ['deepseek', 'openai_api', 'gpt', 'agy'],
+      alpha: ['agy', 'deepseek', 'gpt', 'openai_api']
+    };
+    const HOVER_MS = 100;
+    let enterTimer = null;
+    let isDragging = false;
+
+    const widget = document.getElementById('qr-widget');
+    const stage = document.getElementById('desktop-stage');
+    const edgeRail = document.getElementById('edge-rail');
+    const edgeZone = document.getElementById('edge-rail-zone');
+    const snapLeft = document.getElementById('snap-guide-left');
+    const snapRight = document.getElementById('snap-guide-right');
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace('#', '');
+      return `rgba(${parseInt(clean.slice(0, 2), 16)}, ${parseInt(clean.slice(2, 4), 16)}, ${parseInt(clean.slice(4, 6), 16)}, ${alpha})`;
+    }
+
+    function clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    // Position BOTH Edge Rail AND Expanded Drawer at the exact same vertical anchor (clamped to stage!)
+    function syncAnchoredPositions() {
+      stage.classList.toggle('dock-right', dockSide === 'right');
+      stage.classList.toggle('dock-left', dockSide === 'left');
+
+      if (!isDragging) {
+        if (dockSide === 'right') {
+          edgeZone.style.right = '0px'; edgeZone.style.left = 'auto';
+          edgeRail.classList.remove('rounded-r-[5px]'); edgeRail.classList.add('rounded-l-[5px]');
+          widget.style.right = '0px'; widget.style.left = 'auto';
+        } else {
+          edgeZone.style.left = '0px'; edgeZone.style.right = 'auto';
+          edgeRail.classList.remove('rounded-l-[5px]'); edgeRail.classList.add('rounded-r-[5px]');
+          widget.style.left = '0px'; widget.style.right = 'auto';
+        }
+      }
+
+      const stageH = stage.clientHeight || 540;
+      const anchorY = dockYRatio * stageH;
+      const railH = edgeZone.offsetHeight || 50;
+      const widgetH = widget.offsetHeight || 240;
+
+      const railTop = clamp(anchorY - railH / 2, 8, stageH - railH - 44);
+      const widgetTop = clamp(anchorY - widgetH / 2, 12, stageH - widgetH - 44);
+
+      edgeZone.style.top = `${Math.round(railTop)}px`;
+      widget.style.top = `${Math.round(widgetTop)}px`;
+      widget.style.setProperty('--pivot-y', `${Math.round(railTop) + railH / 2 - Math.round(widgetTop)}px`);
+
+      const hint = document.getElementById('collapsed-hint');
+      hint.style.top = `${Math.round(railTop + railH / 2 - 16)}px`;
+      if (!isDragging) {
+        if (dockSide === 'right') { hint.style.right = '16px'; hint.style.left = 'auto'; }
+        else { hint.style.left = '16px'; hint.style.right = 'auto'; }
+      }
+
+      const tr = I18N[lang];
+      document.getElementById('footer-pos').textContent = `${dockSide === 'right' ? tr.sideRight : tr.sideLeft} · ${Math.round(dockYRatio * 100)}%`;
+    }
+
+    // Real Pointer Dragging for both collapsed Edge Rail & expanded Floating Panel (auto-syncs counterpart Y)
+    function attachDragBehavior(handleEl, targetKind) {
+      handleEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target.closest('button, input, select, textarea, a, label, [data-no-drag="true"]')) return;
+        e.preventDefault();
+        clearTimeout(enterTimer);
+
+        const stageRect = stage.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const activeEl = targetKind === 'widget' ? widget : edgeZone;
+        const startRect = activeEl.getBoundingClientRect();
+        const baseLeft = startRect.left - stageRect.left;
+        const baseTop = startRect.top - stageRect.top;
+        const activeW = startRect.width;
+        const activeH = startRect.height;
+        let moved = false;
+
+        handleEl.setPointerCapture(e.pointerId);
+
+        function onMove(ev) {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (!moved && Math.hypot(dx, dy) < 4) return;
+          moved = true;
+          isDragging = true;
+
+          stage.classList.add('is-dragging');
+          activeEl.classList.add('is-dragging');
+          if (targetKind === 'rail') edgeRail.classList.add('is-dragging');
+
+          const maxLeft = Math.max(0, stageRect.width - activeW);
+          const maxTop = Math.max(8, stageRect.height - activeH - 44);
+          const nextLeft = clamp(baseLeft + dx, 0, maxLeft);
+          const nextTop = clamp(baseTop + dy, 8, maxTop);
+
+          activeEl.style.left = `${Math.round(nextLeft)}px`;
+          activeEl.style.right = 'auto';
+          activeEl.style.top = `${Math.round(nextTop)}px`;
+
+          const centerY = nextTop + activeH / 2;
+          dockYRatio = clamp(centerY / stageRect.height, 0.12, 0.88);
+          if (targetKind === 'widget') {
+            const railH = edgeZone.offsetHeight || 50;
+            edgeZone.style.top = `${Math.round(clamp(centerY - railH / 2, 8, stageRect.height - railH - 44))}px`;
+          } else {
+            const widgetH = widget.offsetHeight || 240;
+            widget.style.top = `${Math.round(clamp(centerY - widgetH / 2, 12, stageRect.height - widgetH - 44))}px`;
+          }
+
+          const centerX = nextLeft + activeW / 2;
+          const targetSide = centerX < stageRect.width / 2 ? 'left' : 'right';
+          snapLeft.classList.toggle('active', targetSide === 'left');
+          snapRight.classList.toggle('active', targetSide === 'right');
+        }
+
+        function onUp(ev) {
+          handleEl.removeEventListener('pointermove', onMove);
+          handleEl.removeEventListener('pointerup', onUp);
+          handleEl.removeEventListener('pointercancel', onUp);
+          if (handleEl.hasPointerCapture(e.pointerId)) handleEl.releasePointerCapture(e.pointerId);
+          snapLeft.classList.remove('active');
+          snapRight.classList.remove('active');
+          stage.classList.remove('is-dragging');
+          widget.classList.remove('is-dragging');
+          edgeZone.classList.remove('is-dragging');
+          edgeRail.classList.remove('is-dragging');
+
+          if (moved) {
+            const dx = ev.clientX - startX;
+            const maxLeft = Math.max(0, stageRect.width - activeW);
+            const finalLeft = clamp(baseLeft + dx, 0, maxLeft);
+            const finalCenterX = finalLeft + activeW / 2;
+            dockSide = finalCenterX < stageRect.width / 2 ? 'left' : 'right';
+            isDragging = false;
+            syncAnchoredPositions();
+            updateToolbarHighlights();
+          } else if (targetKind === 'rail' && !isOpen) {
+            setOpen(true);
+          }
+        }
+
+        handleEl.addEventListener('pointermove', onMove);
+        handleEl.addEventListener('pointerup', onUp);
+        handleEl.addEventListener('pointercancel', onUp);
+      });
+    }
+
+    function applyThemeTokens() {
+      const t = currentTheme;
+      const m = t.material;
+      const p = t.palette;
+      const vars = {
+        '--qt-radius': `${m.radiusPx}px`,
+        '--qt-border-width': `${m.borderWidthPx}px`,
+        '--qt-blur': `${m.blurPx}px`,
+        '--qt-sat': `${m.saturationPct}%`,
+        '--qt-panel-bg': hexToRgba(p.panelBgHex, m.panelOpacity),
+        '--qt-panel-border': p.panelBorder,
+        '--qt-row-hover': p.surfaceHover,
+        '--qt-divider': p.divider,
+        '--qt-text-primary': p.textPrimary,
+        '--qt-text-secondary': p.textSecondary,
+        '--qt-text-muted': p.textMuted,
+        '--qt-track-bg': p.trackBg,
+        '--qt-accent': p.accent,
+        '--qt-healthy': p.healthy,
+        '--qt-caution': p.caution,
+        '--qt-critical': p.critical,
+        '--qt-shadow': p.shadow
+      };
+
+      Object.entries(vars).forEach(([k, v]) => {
+        widget.style.setProperty(k, v);
+        edgeRail.style.setProperty(k, v);
+      });
+
+      widget.dataset.material = m.kind;
+      widget.dataset.specular = String(m.specularHighlight);
+
+      const nameStr = t.name[lang] || t.name['zh-CN'];
+      const modeStr = density === 'minimal' ? (lang === 'zh-CN' ? '极简模式' : 'Minimal') : (lang === 'zh-CN' ? '全量模式' : 'Full');
+      document.getElementById('stage-material-caption').textContent =
+        `${nameStr} (${m.kind}) · ${modeStr} · blur ${m.blurPx}px · 按住顶栏或边缘条可自由拖动`;
+
+      syncStudioInputs();
+      renderThemeJson();
+    }
+
+    function healthColor(usedPct, isLimited) {
+      if (isLimited || usedPct >= 90) return 'var(--qt-critical)';
+      if (usedPct >= 70) return 'var(--qt-caution)';
+      return 'var(--qt-healthy)';
+    }
+
+    function remaining5h(item) {
+      return item.limited ? 0 : clamp(100 - item.used5h, 0, 100);
+    }
+
+    function renderBarHtml(fillPct, color, heightPx, show5hTicks) {
+      const clamped = clamp(fillPct, 0, 100);
+      const style = currentTheme.material.barStyle;
+      if (style === 'segmented') {
+        const cells = Array.from({ length: 10 }, (_, idx) => {
+          const fill = clamp(clamped * 10 - idx * 100, 0, 100);
+          return `<span class="seg-cell" style="background:linear-gradient(to right, ${color} ${fill}%, var(--qt-track-bg) ${fill}%);"></span>`;
+        }).join('');
+        return `<div class="seg-bar w-full">${cells}</div>`;
+      }
+      const h = style === 'minimal-line' ? Math.max(2, heightPx - 2) : heightPx;
+      const rad = style === 'minimal-line' ? '1px' : '999px';
+      return `
+        <div class="relative w-full overflow-hidden" style="height:${h}px; border-radius:${rad}; background: var(--qt-track-bg);">
+          <div class="h-full transition-all duration-300" style="width:${clamped}%; border-radius:${rad}; background:${color};"></div>
+          ${show5hTicks && style === 'smooth' ? '<div class="absolute inset-0 ticks-5h pointer-events-none"></div>' : ''}
+        </div>
+      `;
+    }
+
+    function renderWidget() {
+      const tr = I18N[lang];
+      const d = DATA_SCENARIOS[scenario];
+      let activeIds = providerOrder.filter((id) => visibleMap[id]);
+      if (sortMode === 'urgency') {
+        activeIds = [...activeIds].sort((a, b) => {
+          const score = (id) => {
+            const it = d[id];
+            const val = it.kind === 'sub' ? it.used5h : it.usedRatio;
+            return (it.limited ? 200 : 0) + val;
+          };
+          return score(b) - score(a);
+        });
+      }
+
+      widget.style.width = density === 'minimal' ? '268px' : '332px';
+      document.getElementById('widget-density-toggle').textContent = density === 'minimal' ? tr.toFull : tr.toMinimal;
+      document.getElementById('footer-left').textContent = tr.refreshFmt(refreshMinutes);
+
+      const body = document.getElementById('widget-body');
+      body.innerHTML = '';
+
+      if (activeIds.length === 0) {
+        body.innerHTML = `<div class="px-4 py-8 text-center text-xs" style="color: var(--qt-text-muted);">${tr.emptyHint}</div>`;
+      } else if (density === 'minimal') {
+        const list = document.createElement('div');
+        list.className = 'py-1.5 px-1.5 space-y-0.5';
+        activeIds.forEach((id) => {
+          const item = d[id];
+          const isSub = item.kind === 'sub';
+          const ratio = isSub ? item.used5h : item.usedRatio;
+          const fill = isSub ? remaining5h(item) : item.usedRatio;
+          const color = healthColor(ratio, item.limited);
+          const readout = isSub
+            ? (item.limited ? tr.limitHit : `${fill}%`)
+            : `${item.currency}${item.value.toFixed(item.value >= 10 ? 1 : 2)}`;
+          const row = document.createElement('div');
+          row.className = 'qr-row-item px-2.5 py-2 rounded-lg flex items-center gap-2.5';
+          row.title = isSub ? `${item.fullName} · ${tr.w5h} ${tr.remainingPrefix} ${fill}% (↻ ${item.reset5h})` : `${item.fullName} · ${item.sub1}`;
+          row.innerHTML = `
+            <div class="flex items-center gap-2 w-[88px] shrink-0 min-w-max">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0 ${item.limited ? 'pulse-crit' : ''}" style="background:${color};"></span>
+              <span class="text-xs font-medium whitespace-nowrap">${item.name}</span>
+            </div>
+            <div class="flex-1 min-w-0">${renderBarHtml(fill, color, 5, false)}</div>
+            <div class="w-[54px] text-right shrink-0 qr-mono text-xs font-semibold" style="color:${item.limited || ratio >= 70 ? color : 'var(--qt-text-primary)'};">${readout}</div>
+          `;
+          list.appendChild(row);
+        });
+        body.appendChild(list);
+      } else {
+        const subs = activeIds.filter((id) => d[id].kind === 'sub');
+        const apis = activeIds.filter((id) => d[id].kind === 'api');
+        const wrap = document.createElement('div');
+        wrap.className = 'p-3 space-y-3';
+        if (subs.length > 0) {
+          const sec = document.createElement('div');
+          sec.className = 'space-y-1.5';
+          sec.innerHTML = `<div class="px-1 text-xs font-medium tracking-wider" style="color: var(--qt-text-muted);">${tr.subsHeader}</div>`;
+          subs.forEach((id) => {
+            const item = d[id];
+            const color = healthColor(item.used5h, item.limited);
+            const primary = remaining5h(item);
+            const weekly = item.used7d === null ? null : clamp(100 - item.used7d, 0, 100);
+            const row = document.createElement('div');
+            row.className = 'qr-row-item px-2.5 py-2 rounded-xl space-y-1.5';
+            row.style.border = '1px solid var(--qt-divider)';
+            row.innerHTML = `
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0 ${item.limited ? 'pulse-crit' : ''}" style="background:${color};"></span>
+                  <span class="text-xs font-semibold truncate">${item.fullName}</span>
+                  <span class="text-xs qr-mono" style="color: var(--qt-text-muted);">${item.plan}</span>
+                </div>
+                <span class="text-xs font-semibold qr-mono shrink-0" style="color:${color};">${item.limited ? tr.limitHit : `${tr.remainingPrefix} ${primary}%`}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs qr-mono w-8 shrink-0" style="color: var(--qt-text-secondary);">${tr.w5h}</span>
+                <div class="flex-1">${renderBarHtml(primary, color, 6, true)}</div>
+                <span class="text-xs qr-mono w-14 text-right shrink-0" style="color: var(--qt-text-muted);">↻ ${item.reset5h}</span>
+              </div>
+              ${weekly !== null ? `
+              <div class="flex items-center gap-2">
+                <span class="text-xs qr-mono w-8 shrink-0" style="color: var(--qt-text-muted);">${tr.w7d}</span>
+                <div class="flex-1">${renderBarHtml(weekly, 'var(--qt-text-secondary)', 3, false)}</div>
+                <span class="text-xs qr-mono w-14 text-right shrink-0" style="color: var(--qt-text-muted);">${weekly}%</span>
+              </div>` : ''}
+            `;
+            sec.appendChild(row);
+          });
+          wrap.appendChild(sec);
+        }
+        if (apis.length > 0) {
+          const sec = document.createElement('div');
+          sec.className = 'space-y-1.5';
+          sec.innerHTML = `<div class="px-1 text-xs font-medium tracking-wider" style="color: var(--qt-text-muted);">${tr.apiHeader}</div>`;
+          apis.forEach((id) => {
+            const item = d[id];
+            const color = healthColor(item.usedRatio, false);
+            const row = document.createElement('div');
+            row.className = 'qr-row-item px-2.5 py-2 rounded-xl space-y-1.5';
+            row.style.border = '1px solid var(--qt-divider)';
+            row.innerHTML = `
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${color};"></span>
+                  <span class="text-xs font-semibold truncate">${item.fullName}</span>
+                </div>
+                <span class="text-xs font-semibold qr-mono" style="color:${color};">${item.currency}${item.value.toFixed(2)}</span>
+              </div>
+              ${renderBarHtml(item.usedRatio, color, 4, false)}
+              <div class="flex items-center justify-between text-xs qr-mono" style="color: var(--qt-text-muted);">
+                <span>${item.sub1}</span>
+                <span>${item.sub2}</span>
+              </div>
+            `;
+            sec.appendChild(row);
+          });
+          wrap.appendChild(sec);
+        }
+        body.appendChild(wrap);
+      }
+
+      const railBars = document.getElementById('rail-bars');
+      railBars.innerHTML = '';
+      activeIds.forEach((id) => {
+        const item = d[id];
+        const ratio = item.kind === 'sub' ? item.used5h : item.usedRatio;
+        const color = healthColor(ratio, item.limited);
+        const s = document.createElement('span');
+        s.className = 'w-[3px] h-[5px] rounded-full' + (item.limited ? ' pulse-crit' : '');
+        s.style.background = color;
+        s.title = item.fullName;
+        railBars.appendChild(s);
+      });
+
+      requestAnimationFrame(syncAnchoredPositions);
+    }
+
+    function renderPresetGallery() {
+      const grid = document.getElementById('preset-grid');
+      grid.innerHTML = '';
+      Object.values(THEME_PRESETS).forEach((preset) => {
+        const active = preset.id === activePresetId;
+        const btn = document.createElement('button');
+        btn.className = 'text-left p-2.5 rounded-xl border transition flex flex-col gap-1.5 cursor-pointer';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.background = active ? 'var(--background)' : 'transparent';
+        btn.innerHTML = `
+          <div class="w-full h-7 rounded-md border border-black/15" style="background: ${preset.swatch};"></div>
+          <div class="text-xs font-semibold text-[var(--foreground)] truncate">${preset.name[lang]}</div>
+          <div class="text-xs text-[var(--muted-foreground)] truncate">${preset.tag[lang]}</div>
+        `;
+        btn.addEventListener('click', () => {
+          activePresetId = preset.id;
+          currentTheme = structuredClone(THEME_PRESETS[preset.id]);
+          applyThemeTokens();
+          renderWidget();
+          renderPresetGallery();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderOrderList() {
+      const list = document.getElementById('order-list');
+      const d = DATA_SCENARIOS[scenario];
+      list.innerHTML = '';
+      let draggedId = null;
+
+      function updatePresetButtons() {
+        document.querySelectorAll('.btn-sort-preset').forEach((btn) => {
+          const p = btn.dataset.sortPreset;
+          const active =
+            (p === 'urgency' && sortMode === 'urgency') ||
+            (p !== 'urgency' && sortMode === 'custom' && ORDER_PRESETS[p].every((id, i) => providerOrder[i] === id));
+          btn.style.background = active ? 'var(--primary)' : 'transparent';
+          btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+        });
+        const hint = document.getElementById('order-hint');
+        hint.textContent = sortMode === 'urgency'
+          ? '已开启「按紧缺度自动置顶」：高占用/限流项实时浮顶，拖动任意行可切回自定义顺序'
+          : '按住任意行上下拖动即可自由重排顺序（无需上下箭头按钮）';
+      }
+
+      providerOrder.forEach((id) => {
+        const item = d[id];
+        const row = document.createElement('div');
+        row.dataset.rowId = id;
+        row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[var(--border)] select-none touch-none transition';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <span class="qr-mono opacity-45 shrink-0">⋮⋮</span>
+            <label class="flex items-center gap-2 cursor-pointer min-w-0">
+              <input type="checkbox" ${visibleMap[id] ? 'checked' : ''} class="accent-[var(--primary)]" />
+              <span class="font-medium text-[var(--foreground)] truncate">${item.fullName}</span>
+            </label>
+          </div>
+          <span class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] qr-mono shrink-0">${item.kind === 'sub' ? '订阅' : 'API'}</span>
+        `;
+
+        row.querySelector('input').addEventListener('change', (e) => {
+          visibleMap[id] = e.target.checked;
+          renderWidget();
+        });
+
+        row.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 || e.target.closest('input, label')) return;
+          e.preventDefault();
+          const startY = e.clientY;
+          let active = false;
+          row.setPointerCapture(e.pointerId);
+
+          function onMove(ev) {
+            if (!active && Math.abs(ev.clientY - startY) < 4) return;
+            if (!active) {
+              active = true;
+              draggedId = id;
+              row.style.borderColor = 'var(--primary)';
+              row.style.background = 'var(--background)';
+              row.style.transform = 'scale(1.015)';
+              row.style.cursor = 'grabbing';
+              list.style.cursor = 'grabbing';
+            }
+            const rows = Array.from(list.querySelectorAll('[data-row-id]'));
+            const fromIdx = providerOrder.indexOf(draggedId);
+            let targetIdx = fromIdx;
+            for (let i = 0; i < rows.length; i++) {
+              const r = rows[i].getBoundingClientRect();
+              if (ev.clientY < r.top + r.height / 2) { targetIdx = i; break; }
+              targetIdx = i;
+            }
+            if (targetIdx !== fromIdx) {
+              const moved = providerOrder.splice(fromIdx, 1)[0];
+              providerOrder.splice(targetIdx, 0, moved);
+              sortMode = 'custom';
+              // Move DOM element in-place without destroying pointer capture!
+              const refNode = list.children[targetIdx];
+              if (targetIdx > fromIdx) list.insertBefore(row, refNode ? refNode.nextSibling : null);
+              else list.insertBefore(row, refNode);
+              updatePresetButtons();
+              renderWidget();
+            }
+          }
+
+          function onUp() {
+            row.removeEventListener('pointermove', onMove);
+            row.removeEventListener('pointerup', onUp);
+            row.removeEventListener('pointercancel', onUp);
+            draggedId = null;
+            row.style.borderColor = '';
+            row.style.background = '';
+            row.style.transform = '';
+            row.style.cursor = '';
+            list.style.cursor = '';
+          }
+
+          row.addEventListener('pointermove', onMove);
+          row.addEventListener('pointerup', onUp);
+          row.addEventListener('pointercancel', onUp);
+        });
+
+        list.appendChild(row);
+      });
+
+      updatePresetButtons();
+    }
+
+    document.querySelectorAll('.btn-sort-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.sortPreset;
+        if (p === 'urgency') {
+          sortMode = sortMode === 'urgency' ? 'custom' : 'urgency';
+        } else {
+          sortMode = 'custom';
+          providerOrder = [...ORDER_PRESETS[p]];
+        }
+        renderOrderList();
+        renderWidget();
+      });
+    });
+
+    document.getElementById('btn-order-reset').addEventListener('click', () => {
+      sortMode = 'custom';
+      providerOrder = [...ORDER_PRESETS.subs];
+      visibleMap = { gpt: true, agy: true, deepseek: true, openai_api: true };
+      renderOrderList();
+      renderWidget();
+    });
+
+    function renderThemeJson() {
+      const exportObj = {
+        schemaVersion: currentTheme.schemaVersion,
+        id: currentTheme.id,
+        name: currentTheme.name,
+        colorScheme: currentTheme.colorScheme,
+        material: currentTheme.material,
+        palette: {
+          panelBg: currentTheme.palette.panelBgHex,
+          panelBorder: currentTheme.palette.panelBorder,
+          surfaceHover: currentTheme.palette.surfaceHover,
+          divider: currentTheme.palette.divider,
+          textPrimary: currentTheme.palette.textPrimary,
+          textSecondary: currentTheme.palette.textSecondary,
+          textMuted: currentTheme.palette.textMuted,
+          trackBg: currentTheme.palette.trackBg,
+          accent: currentTheme.palette.accent,
+          healthy: currentTheme.palette.healthy,
+          caution: currentTheme.palette.caution,
+          critical: currentTheme.palette.critical
+        }
+      };
+      document.getElementById('theme-json-preview').textContent = JSON.stringify(exportObj, null, 2);
+    }
+
+    function syncStudioInputs() {
+      const m = currentTheme.material;
+      document.getElementById('rng-blur').value = m.blurPx;
+      document.getElementById('val-blur').textContent = `${m.blurPx}px`;
+      document.getElementById('rng-opacity').value = Math.round(m.panelOpacity * 100);
+      document.getElementById('val-opacity').textContent = `${Math.round(m.panelOpacity * 100)}%`;
+      document.getElementById('rng-radius').value = m.radiusPx;
+      document.getElementById('val-radius').textContent = `${m.radiusPx}px`;
+
+      document.querySelectorAll('.btn-bar').forEach((b) => {
+        const active = b.dataset.bar === m.barStyle;
+        b.style.background = active ? 'var(--primary)' : 'transparent';
+        b.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+
+      const accBox = document.getElementById('accent-swatches');
+      accBox.innerHTML = '';
+      ACCENT_PALETTE.forEach((hex) => {
+        const sw = document.createElement('button');
+        const active = currentTheme.palette.accent.toLowerCase() === hex.toLowerCase();
+        sw.className = 'w-5 h-5 rounded-full cursor-pointer transition';
+        sw.style.background = hex;
+        sw.style.outline = active ? '2px solid var(--foreground)' : 'none';
+        sw.style.outlineOffset = '2px';
+        sw.addEventListener('click', () => { currentTheme.palette.accent = hex; applyThemeTokens(); renderWidget(); });
+        accBox.appendChild(sw);
+      });
+    }
+
+    function updateToolbarHighlights() {
+      const tr = I18N[lang];
+      document.getElementById('btn-lang').textContent = tr.langBtn;
+      document.getElementById('btn-dock').textContent = dockSide === 'right' ? tr.dockRight : tr.dockLeft;
+      document.getElementById('btn-collapse').textContent = isOpen ? tr.collapse : tr.expand;
+
+      document.querySelectorAll('.btn-bg').forEach((b) => {
+        const a = b.dataset.bg === stageBg;
+        b.style.background = a ? 'var(--primary)' : 'transparent';
+        b.style.color = a ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+      document.querySelectorAll('.btn-density').forEach((b) => {
+        const a = b.dataset.density === density;
+        b.style.background = a ? 'var(--primary)' : 'transparent';
+        b.style.color = a ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+      document.querySelectorAll('.btn-scen').forEach((b) => {
+        const a = b.dataset.scenario === scenario;
+        b.style.background = a ? 'var(--primary)' : 'transparent';
+        b.style.color = a ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+      document.querySelectorAll('.studio-tab').forEach((b) => {
+        const a = b.dataset.tab === activeTab;
+        b.style.background = a ? 'var(--background)' : 'transparent';
+        b.style.color = a ? 'var(--foreground)' : 'var(--muted-foreground)';
+        b.style.borderBottom = a ? '2px solid var(--primary)' : '2px solid transparent';
+      });
+      document.querySelectorAll('.btn-ref').forEach((b) => {
+        const a = Number(b.dataset.ref) === refreshMinutes;
+        b.style.background = a ? 'var(--primary)' : 'transparent';
+        b.style.color = a ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+    }
+
+    function setOpen(open) {
+      clearTimeout(enterTimer);
+      isOpen = open;
+      widget.classList.toggle('drawer-open', open);
+      widget.classList.toggle('drawer-closed', !open);
+      edgeZone.classList.toggle('rail-hidden', open);
+      document.getElementById('collapsed-hint').classList.toggle('hidden', open);
+      syncAnchoredPositions();
+      updateToolbarHighlights();
+    }
+
+    // Wire Hover Hysteresis & Specular Tracking
+    widget.addEventListener('mousemove', (e) => {
+      if (!currentTheme.material.specularHighlight) return;
+      const rect = widget.getBoundingClientRect();
+      widget.style.setProperty('--mx', `${(((e.clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+      widget.style.setProperty('--my', `${(((e.clientY - rect.top) / rect.height) * 100).toFixed(1)}%`);
+    });
+    edgeZone.addEventListener('mouseenter', () => {
+      if (isDragging || isOpen) return;
+      if (widget.getAnimations().some(a => a.transitionProperty === 'opacity')) {
+        setOpen(true);
+        return;
+      }
+      clearTimeout(enterTimer);
+      enterTimer = setTimeout(() => setOpen(true), HOVER_MS);
+    });
+    edgeZone.addEventListener('mouseleave', () => clearTimeout(enterTimer));
+    widget.addEventListener('mouseenter', () => {
+      if (!isDragging && !isOpen) setOpen(true);
+    });
+    widget.addEventListener('mouseleave', () => {
+      if (!isDragging && !isPinned) setOpen(false);
+    });
+
+    // Attach real coupled drag handlers to BOTH the edge border AND the expanded widget!
+    attachDragBehavior(edgeZone, 'rail');
+    attachDragBehavior(widget, 'widget');
+
+    document.getElementById('widget-density-toggle').addEventListener('click', () => {
+      density = density === 'minimal' ? 'full' : 'minimal';
+      applyThemeTokens(); renderWidget(); updateToolbarHighlights();
+    });
+    document.getElementById('widget-pin-btn').addEventListener('click', (e) => {
+      isPinned = !isPinned;
+      e.currentTarget.style.color = isPinned ? 'var(--qt-accent)' : 'var(--qt-text-primary)';
+      e.currentTarget.style.opacity = isPinned ? '1' : '0.75';
+    });
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      lang = lang === 'zh-CN' ? 'en-US' : 'zh-CN';
+      renderPresetGallery(); applyThemeTokens(); renderWidget(); updateToolbarHighlights();
+    });
+    document.getElementById('btn-dock').addEventListener('click', () => {
+      dockSide = dockSide === 'right' ? 'left' : 'right';
+      syncAnchoredPositions(); updateToolbarHighlights();
+    });
+    document.getElementById('btn-collapse').addEventListener('click', () => {
+      if (isOpen) isPinned = false;
+      setOpen(!isOpen);
+    });
+
+    document.querySelectorAll('.btn-bg').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stageBg = btn.dataset.bg;
+        stage.classList.remove('stage-bg-aurora', 'stage-bg-dark-ide', 'stage-bg-bright-desk');
+        stage.classList.add(stageBg === 'aurora' ? 'stage-bg-aurora' : stageBg === 'dark-ide' ? 'stage-bg-dark-ide' : 'stage-bg-bright-desk');
+        document.getElementById('stage-decor-aurora').classList.toggle('hidden', stageBg !== 'aurora');
+        document.getElementById('stage-decor-ide').classList.toggle('hidden', stageBg !== 'dark-ide');
+        document.getElementById('stage-decor-bright').classList.toggle('hidden', stageBg !== 'bright-desk');
+        updateToolbarHighlights();
+      });
+    });
+    document.querySelectorAll('.btn-density').forEach((btn) => {
+      btn.addEventListener('click', () => { density = btn.dataset.density; applyThemeTokens(); renderWidget(); updateToolbarHighlights(); });
+    });
+    document.querySelectorAll('.btn-scen').forEach((btn) => {
+      btn.addEventListener('click', () => { scenario = btn.dataset.scenario; renderWidget(); updateToolbarHighlights(); });
+    });
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.getElementById('tab-customize').classList.toggle('hidden', tab !== 'customize');
+      document.getElementById('tab-order').classList.toggle('hidden', tab !== 'order');
+      document.getElementById('tab-sdk').classList.toggle('hidden', tab !== 'sdk');
+      updateToolbarHighlights();
+    }
+    document.querySelectorAll('.studio-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    document.getElementById('btn-export-json').addEventListener('click', () => switchTab('sdk'));
+
+    document.getElementById('rng-blur').addEventListener('input', (e) => {
+      currentTheme.material.blurPx = Number(e.target.value);
+      if (currentTheme.material.blurPx > 0 && currentTheme.material.kind === 'solid-matte') currentTheme.material.kind = 'frosted';
+      applyThemeTokens();
+    });
+    document.getElementById('rng-opacity').addEventListener('input', (e) => { currentTheme.material.panelOpacity = Number(e.target.value) / 100; applyThemeTokens(); });
+    document.getElementById('rng-radius').addEventListener('input', (e) => { currentTheme.material.radiusPx = Number(e.target.value); applyThemeTokens(); });
+    document.querySelectorAll('.btn-bar').forEach((b) => { b.addEventListener('click', () => { currentTheme.material.barStyle = b.dataset.bar; applyThemeTokens(); renderWidget(); }); });
+    document.getElementById('btn-reset-preset').addEventListener('click', () => { currentTheme = structuredClone(THEME_PRESETS[activePresetId]); applyThemeTokens(); renderWidget(); });
+    document.getElementById('btn-copy-json').addEventListener('click', (e) => {
+      const text = document.getElementById('theme-json-preview').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          const btn = e.target; btn.textContent = '已复制 ✓'; setTimeout(() => { btn.textContent = '复制 JSON'; }, 1200);
+        }, () => {});
+      }
+    });
+
+    document.querySelectorAll('.btn-ref').forEach((b) => {
+      b.addEventListener('click', () => {
+        refreshMinutes = Number(b.dataset.ref);
+        document.getElementById('input-custom-ref').value = refreshMinutes;
+        document.getElementById('refresh-val-label').textContent = `${refreshMinutes} 分钟`;
+        renderWidget(); updateToolbarHighlights();
+      });
+    });
+    document.getElementById('input-custom-ref').addEventListener('change', (e) => {
+      const val = clamp(Math.round(Number(e.target.value) || 3), 1, 60);
+      refreshMinutes = val; e.target.value = val;
+      document.getElementById('refresh-val-label').textContent = `${refreshMinutes} 分钟`;
+      renderWidget(); updateToolbarHighlights();
+    });
+
+    window.addEventListener('resize', syncAnchoredPositions);
+
+    renderPresetGallery();
+    renderOrderList();
+    applyThemeTokens();
+    renderWidget();
+    setOpen(true);
+    switchTab('order');
+  </script>
+</body>
+</html>

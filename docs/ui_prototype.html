@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuotaRim · 桌面边缘悬浮额度监控 UI 设计原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Scoped QuotaRim App Design Tokens (Dark Smoked Acrylic & Light Frosted Porcelain) */
+    .qr-stage[data-app-theme="dark"] {
+      --qr-desktop-bg: radial-gradient(circle at 22% 18%, #1a2436 0%, #0d1118 55%, #090b10 100%);
+      --qr-editor-bg: #11151d;
+      --qr-editor-chrome: #161b25;
+      --qr-editor-border: rgba(255, 255, 255, 0.06);
+      --qr-editor-ink: #8a95a8;
+      --qr-taskbar-bg: rgba(16, 20, 28, 0.86);
+      --qr-taskbar-border: rgba(255, 255, 255, 0.08);
+
+      --qr-glass: rgba(17, 21, 28, 0.88);
+      --qr-glass-edge: rgba(255, 255, 255, 0.11);
+      --qr-glass-highlight: rgba(255, 255, 255, 0.07);
+      --qr-card: rgba(26, 32, 43, 0.84);
+      --qr-card-hover: rgba(33, 41, 55, 0.92);
+      --qr-card-border: rgba(255, 255, 255, 0.075);
+      --qr-track-bg: rgba(255, 255, 255, 0.07);
+      --qr-tick: rgba(11, 14, 20, 0.72);
+      --qr-ink: #eff3f8;
+      --qr-ink-muted: #8a95a8;
+      --qr-ink-dim: #636e82;
+      --qr-badge-bg: rgba(255, 255, 255, 0.06);
+      --qr-input-bg: rgba(11, 14, 20, 0.65);
+      --qr-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.65), 0 4px 16px rgba(0, 0, 0, 0.35);
+
+      --qr-healthy: #2dd4bf;
+      --qr-caution: #f59e0b;
+      --qr-critical: #fb7185;
+      --qr-healthy-soft: rgba(45, 212, 191, 0.14);
+      --qr-caution-soft: rgba(245, 158, 11, 0.16);
+      --qr-critical-soft: rgba(251, 113, 133, 0.16);
+    }
+
+    .qr-stage[data-app-theme="light"] {
+      --qr-desktop-bg: radial-gradient(circle at 20% 15%, #e6edf7 0%, #d8e2f0 52%, #ced8e8 100%);
+      --qr-editor-bg: #ffffff;
+      --qr-editor-chrome: #f3f6fa;
+      --qr-editor-border: rgba(15, 23, 42, 0.08);
+      --qr-editor-ink: #5a6678;
+      --qr-taskbar-bg: rgba(244, 247, 252, 0.88);
+      --qr-taskbar-border: rgba(15, 23, 42, 0.09);
+
+      --qr-glass: rgba(246, 248, 252, 0.90);
+      --qr-glass-edge: rgba(15, 23, 42, 0.11);
+      --qr-glass-highlight: rgba(255, 255, 255, 0.85);
+      --qr-card: rgba(255, 255, 255, 0.92);
+      --qr-card-hover: rgba(255, 255, 255, 1);
+      --qr-card-border: rgba(15, 23, 42, 0.08);
+      --qr-track-bg: rgba(15, 23, 42, 0.08);
+      --qr-tick: rgba(255, 255, 255, 0.88);
+      --qr-ink: #12161f;
+      --qr-ink-muted: #556174;
+      --qr-ink-dim: #7c8799;
+      --qr-badge-bg: rgba(15, 23, 42, 0.055);
+      --qr-input-bg: rgba(241, 244, 249, 0.9);
+      --qr-shadow: 0 22px 48px -12px rgba(15, 23, 42, 0.20), 0 4px 14px rgba(15, 23, 42, 0.08);
+
+      --qr-healthy: #0d9488;
+      --qr-caution: #d97706;
+      --qr-critical: #e11d48;
+      --qr-healthy-soft: rgba(13, 148, 136, 0.12);
+      --qr-caution-soft: rgba(217, 119, 6, 0.13);
+      --qr-critical-soft: rgba(225, 29, 72, 0.12);
+    }
+
+    .qr-mono {
+      font-family: 'JetBrains Mono', 'Cascadia Mono', 'Cascadia Code', 'Consolas', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .qr-sans {
+      font-family: 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+    }
+
+    /* Smooth edge-docked shell animations */
+    .qr-rail {
+      background: var(--qr-glass);
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      border: 1px solid var(--qr-glass-edge);
+      box-shadow: var(--qr-shadow), inset 0 1px 0 var(--qr-glass-highlight);
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, width 180ms ease;
+    }
+
+    .qr-drawer {
+      background: var(--qr-glass);
+      backdrop-filter: blur(26px) saturate(150%);
+      -webkit-backdrop-filter: blur(26px) saturate(150%);
+      border: 1px solid var(--qr-glass-edge);
+      box-shadow: var(--qr-shadow), inset 0 1px 0 var(--qr-glass-highlight);
+      color: var(--qr-ink);
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+    }
+
+    .qr-card {
+      background: var(--qr-card);
+      border: 1px solid var(--qr-card-border);
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .qr-card:hover {
+      background: var(--qr-card-hover);
+    }
+
+    /* 5-hour ruler ticks overlay (5 equal 1-hour cells = 4 interior dividers) */
+    .qr-ticks-5h {
+      background-image: linear-gradient(
+        to right,
+        transparent calc(20% - 1px), var(--qr-tick) calc(20% - 1px), var(--qr-tick) 20%, transparent 20%,
+        transparent calc(40% - 1px), var(--qr-tick) calc(40% - 1px), var(--qr-tick) 40%, transparent 40%,
+        transparent calc(60% - 1px), var(--qr-tick) calc(60% - 1px), var(--qr-tick) 60%, transparent 60%,
+        transparent calc(80% - 1px), var(--qr-tick) calc(80% - 1px), var(--qr-tick) 80%, transparent 80%
+      );
+    }
+
+    @keyframes qr-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .qr-spinning {
+      animation: qr-spin 650ms linear infinite;
+    }
+
+    @keyframes qr-pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .qr-pulse-critical {
+      animation: qr-pulse-dot 1.4s ease-in-out infinite;
+    }
+
+    /* Dock slide hidden states */
+    .qr-dock-right .qr-drawer-hidden {
+      transform: translateX(calc(100% + 18px));
+      opacity: 0;
+      pointer-events: none;
+    }
+    .qr-dock-left .qr-drawer-hidden {
+      transform: translateX(calc(-100% - 18px));
+      opacity: 0;
+      pointer-events: none;
+    }
+    .qr-drawer-visible {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Custom subtle scrollbar inside drawer if needed */
+    .qr-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .qr-scroll::-webkit-scrollbar-thumb {
+      background: rgba(138, 149, 168, 0.28);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0 min-h-screen qr-sans">
+  <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-4 min-w-0">
+
+    <!-- Top Interactive Prototype Control Bar (Host Theme Aware) -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">Q</span>
+            <h1 class="text-base font-semibold tracking-tight text-[var(--foreground)]">QuotaRim · 桌面边缘悬浮 UI 交互原型</h1>
+            <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] qr-mono">zhangjiale-zjl/quota-rim</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            将鼠标移至下方模拟桌面的<strong class="text-[var(--foreground)]">边缘细条胶囊</strong>即可体验 140ms 防误触平滑滑出；支持点击图钉固定、点击 Antigravity 卡片展开多模型池、进入设置页测试 API 配置。
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs">
+          <span id="state-indicator" class="px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] qr-mono">状态: 悬浮展开</span>
+        </div>
+      </div>
+
+      <!-- Control Pills -->
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 border-t border-[var(--border)] text-xs">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)]">停靠边:</span>
+          <button data-dock="right" class="ctrl-dock px-2.5 py-1 rounded-md border border-[var(--border)] font-medium transition">右边缘</button>
+          <button data-dock="left" class="ctrl-dock px-2.5 py-1 rounded-md border border-[var(--border)] font-medium transition">左边缘</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)]">应用材质:</span>
+          <button data-theme="dark" class="ctrl-theme px-2.5 py-1 rounded-md border border-[var(--border)] font-medium transition">烟熏暗色 Acrylic</button>
+          <button data-theme="light" class="ctrl-theme px-2.5 py-1 rounded-md border border-[var(--border)] font-medium transition">陶瓷亮色 Porcelain</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)]">场景模拟:</span>
+          <button data-scenario="normal" class="ctrl-scenario px-2.5 py-1 rounded-md border border-[var(--border)] font-medium transition">日常健康</button>
+          <button data-scenario="warning" class="ctrl-scenario px-2.5 py-1 rounded-md border border-[var(--border)] font-medium transition">5h 告急预警</button>
+          <button data-scenario="limited" class="ctrl-scenario px-2.5 py-1 rounded-md border border-[var(--border)] font-medium transition">5h 触顶限流</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)]">快速形态:</span>
+          <button id="btn-toggle-drawer" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium transition">收起为边缘胶囊</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Simulated Windows 11 Desktop Viewport -->
+    <section
+      id="desktop-stage"
+      data-app-theme="dark"
+      class="qr-stage qr-dock-right relative w-full h-[640px] rounded-2xl overflow-hidden border border-[var(--border)] select-none"
+      style="background: var(--qr-desktop-bg);"
+    >
+      <!-- Subtle Realistic IDE Workspace Background (to prove zero obstruction & real Acrylic blur) -->
+      <div class="absolute inset-4 bottom-14 rounded-xl overflow-hidden flex flex-col" style="background: var(--qr-editor-bg); border: 1px solid var(--qr-editor-border);">
+        <div class="h-9 px-3.5 flex items-center justify-between text-xs" style="background: var(--qr-editor-chrome); border-bottom: 1px solid var(--qr-editor-border); color: var(--qr-editor-ink);">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-400/60"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400/60"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/60"></span>
+            <span class="ml-2 qr-mono opacity-85">src/core/providers/gpt.rs — quota-rim</span>
+          </div>
+          <span class="qr-mono opacity-60 hidden sm:inline">模拟工作区（悬停不抢占焦点）</span>
+        </div>
+        <div class="flex-1 p-5 qr-mono text-xs leading-6 overflow-hidden opacity-75" style="color: var(--qr-editor-ink);">
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">1</span><span><span style="color:#818cf8">use</span> crate::model::{ProviderSnapshot, TimeWindowQuota, HealthStatus};</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">2</span><span><span style="color:#818cf8">use</span> reqwest::Client;</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">3</span><span></span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">4</span><span><span style="color:#636e82">/// 通过本地 ~/.codex/auth.json 查询 ChatGPT 5h / 7d 实时配额窗口</span></span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">5</span><span><span style="color:#818cf8">pub async fn</span> <span style="color:#38bdf8">fetch_codex_usage</span>(client: &amp;Client, token: &amp;str, acct: &amp;str) -&gt; Result&lt;ProviderSnapshot&gt; {</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">6</span><span>&nbsp;&nbsp;<span style="color:#818cf8">let</span> resp = client</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">7</span><span>&nbsp;&nbsp;&nbsp;&nbsp;.get(<span style="color:#34d399">"https://chatgpt.com/backend-api/wham/usage"</span>)</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">8</span><span>&nbsp;&nbsp;&nbsp;&nbsp;.bearer_auth(token)</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">9</span><span>&nbsp;&nbsp;&nbsp;&nbsp;.header(<span style="color:#34d399">"ChatGPT-Account-Id"</span>, acct)</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">10</span><span>&nbsp;&nbsp;&nbsp;&nbsp;.send().<span style="color:#818cf8">await</span>?.json::&lt;WhamUsageResp&gt;().<span style="color:#818cf8">await</span>?;</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">11</span><span></span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">12</span><span>&nbsp;&nbsp;<span style="color:#818cf8">let</span> primary_5h = resp.rate_limit.primary_window.map(|w| TimeWindowQuota {</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">13</span><span>&nbsp;&nbsp;&nbsp;&nbsp;label: <span style="color:#34d399">"5h 窗口"</span>.into(),</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">14</span><span>&nbsp;&nbsp;&nbsp;&nbsp;window_seconds: w.limit_window_seconds, <span style="color:#636e82">// 18000s</span></span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">15</span><span>&nbsp;&nbsp;&nbsp;&nbsp;used_percent: w.used_percent,</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">16</span><span>&nbsp;&nbsp;&nbsp;&nbsp;remaining_percent: (100.0 - w.used_percent).max(0.0),</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">17</span><span>&nbsp;&nbsp;&nbsp;&nbsp;reset_at: Some(w.reset_at),</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">18</span><span>&nbsp;&nbsp;&nbsp;&nbsp;limit_reached: resp.rate_limit.limit_reached,</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">19</span><span>&nbsp;&nbsp;});</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">20</span><span>&nbsp;&nbsp;Ok(normalize_gpt_snapshot(resp.plan_type, primary_5h, resp.rate_limit.secondary_window))</span></div>
+          <div class="flex gap-4"><span class="opacity-35 w-5 text-right">21</span><span>}</span></div>
+        </div>
+      </div>
+
+      <!-- Hover Hint Callout (shows only when collapsed) -->
+      <div id="collapsed-hint" class="hidden absolute top-1/2 -translate-y-1/2 z-10 pointer-events-none transition-opacity duration-200" style="right: 26px;">
+        <div class="px-3 py-1.5 rounded-lg text-xs font-medium shadow-lg flex items-center gap-2" style="background: var(--qr-glass); border: 1px solid var(--qr-glass-edge); color: var(--qr-ink);">
+          <span id="hint-text">鼠标悬停此 10px 边缘胶囊展开面板</span>
+          <span id="hint-arrow" class="qr-mono">→</span>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           1. COLLAPSED EDGE RAIL (10px × 156px Vertical Bezel)
+         ========================================================= -->
+      <div
+        id="edge-rail-hitbox"
+        class="absolute top-1/2 -translate-y-1/2 z-20 flex items-center cursor-pointer"
+        style="right: 0; padding: 14px 0 14px 10px;"
+        title="悬停 140ms 展开 QuotaRim 面板"
+      >
+        <div
+          id="edge-rail"
+          class="qr-rail w-[12px] py-2.5 flex flex-col items-center justify-between gap-2 rounded-l-xl"
+          style="height: 158px;"
+        >
+          <!-- Top micro grip dots -->
+          <div class="flex flex-col gap-[2px] opacity-40">
+            <span class="w-[3px] h-[3px] rounded-full" style="background: var(--qr-ink);"></span>
+            <span class="w-[3px] h-[3px] rounded-full" style="background: var(--qr-ink);"></span>
+          </div>
+
+          <!-- Provider status filaments (rendered dynamically) -->
+          <div id="rail-filaments" class="flex flex-col items-center gap-[5px]"></div>
+
+          <!-- Bottom micro grip dots -->
+          <div class="flex flex-col gap-[2px] opacity-40">
+            <span class="w-[3px] h-[3px] rounded-full" style="background: var(--qr-ink);"></span>
+            <span class="w-[3px] h-[3px] rounded-full" style="background: var(--qr-ink);"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           2. EXPANDED HOVER HUD DRAWER (348px Smoked Glass Panel)
+         ========================================================= -->
+      <aside
+        id="hud-drawer"
+        class="qr-drawer qr-drawer-visible absolute top-6 bottom-16 z-30 w-[348px] max-w-[calc(100%-24px)] rounded-2xl flex flex-col overflow-hidden"
+        style="right: 12px;"
+      >
+        <!-- Drawer Header -->
+        <div class="px-4 py-3 flex items-center justify-between shrink-0" style="border-bottom: 1px solid var(--qr-card-border);">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-5 h-5 rounded-md flex items-center justify-center shrink-0" style="background: var(--qr-healthy-soft); border: 1px solid var(--qr-card-border);">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.6" style="color: var(--qr-healthy);"/>
+                <path d="M8 4.2V8L10.6 9.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="color: var(--qr-healthy);"/>
+              </svg>
+            </div>
+            <span class="text-sm font-semibold tracking-tight">QuotaRim</span>
+            <span id="header-badge" class="text-xs px-1.5 py-0.5 rounded qr-mono" style="background: var(--qr-badge-bg); color: var(--qr-ink-muted);">5 源在线</span>
+          </div>
+
+          <!-- Action Icons -->
+          <div class="flex items-center gap-1">
+            <button id="btn-refresh" title="立即刷新全部" class="w-7 h-7 rounded-lg flex items-center justify-center transition hover:opacity-100 opacity-75" style="color: var(--qr-ink);">
+              <svg id="icon-refresh" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
+              </svg>
+            </button>
+            <button id="btn-pin" title="钉选固定面板" class="w-7 h-7 rounded-lg flex items-center justify-center transition opacity-75 hover:opacity-100" style="color: var(--qr-ink);">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>
+              </svg>
+            </button>
+            <button id="btn-settings" title="API 与数据源配置" class="w-7 h-7 rounded-lg flex items-center justify-center transition opacity-75 hover:opacity-100" style="color: var(--qr-ink);">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- VIEW A: Telemetry Dashboard -->
+        <div id="view-dashboard" class="flex-1 overflow-y-auto qr-scroll px-3.5 py-3 space-y-3.5">
+          <!-- Section 1: Subscriptions -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between px-0.5 text-xs" style="color: var(--qr-ink-muted);">
+              <span class="font-medium tracking-wide">订阅额度 · SUBSCRIPTIONS</span>
+              <span class="qr-mono" style="color: var(--qr-ink-dim);">5h 滚动 / 7d 周窗</span>
+            </div>
+            <div id="subscription-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Section 2: API Credits -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between px-0.5 text-xs" style="color: var(--qr-ink-muted);">
+              <span class="font-medium tracking-wide">API 余额 · API CREDITS</span>
+              <button id="btn-quick-add-api" class="text-xs font-medium hover:underline" style="color: var(--qr-healthy);">+ 配置 Key</button>
+            </div>
+            <div id="api-list" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- VIEW B: Inline Settings & API Key Config -->
+        <div id="view-settings" class="hidden flex-1 overflow-y-auto qr-scroll px-3.5 py-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold tracking-wide" style="color: var(--qr-ink);">数据源与 API Key 配置</span>
+            <button id="btn-back-dashboard" class="text-xs font-medium px-2 py-0.5 rounded" style="background: var(--qr-badge-bg); color: var(--qr-ink);">← 返回仪表盘</button>
+          </div>
+
+          <!-- Local Subscription Auto-Detection -->
+          <div class="qr-card rounded-xl p-3 space-y-2.5 text-xs">
+            <div class="font-medium" style="color: var(--qr-ink-muted);">本地订阅凭据（自动探测）</div>
+
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-medium">GPT / Codex 订阅</div>
+                <div class="qr-mono truncate" style="color: var(--qr-ink-dim);">~/.codex/auth.json</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full qr-mono shrink-0" style="background: var(--qr-healthy-soft); color: var(--qr-healthy);">已关联</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2" style="border-top: 1px solid var(--qr-card-border);">
+              <div class="min-w-0">
+                <div class="font-medium">Antigravity</div>
+                <div class="qr-mono truncate" style="color: var(--qr-ink-dim);">agy usage --json</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full qr-mono shrink-0" style="background: var(--qr-healthy-soft); color: var(--qr-healthy);">CLI 正常</span>
+            </div>
+
+          </div>
+
+          <!-- API Keys Config -->
+          <div class="qr-card rounded-xl p-3 space-y-3 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-medium" style="color: var(--qr-ink-muted);">API 密钥（存入 Windows 凭据库）</span>
+              <span class="qr-mono" style="color: var(--qr-healthy);">加密存储</span>
+            </div>
+
+            <!-- DeepSeek -->
+            <div class="space-y-1.5">
+              <label class="flex items-center justify-between">
+                <span class="font-medium">DeepSeek API Key</span>
+                <span style="color: var(--qr-ink-dim);">GET /user/balance</span>
+              </label>
+              <input id="input-ds-key" type="password" readonly placeholder="演示界面，请勿输入真实密钥" class="w-full px-2.5 py-1.5 rounded-lg qr-mono text-xs outline-none" style="background: var(--qr-input-bg); border: 1px solid var(--qr-card-border); color: var(--qr-ink);" />
+            </div>
+
+            <!-- OpenAI Admin -->
+            <div class="space-y-1.5 pt-2" style="border-top: 1px solid var(--qr-card-border);">
+              <label class="flex items-center justify-between">
+                <span class="font-medium">OpenAI Admin API Key</span>
+                <span style="color: var(--qr-ink-dim);">organization/costs</span>
+              </label>
+              <input id="input-oai-key" type="password" readonly placeholder="演示界面，请勿输入真实密钥" class="w-full px-2.5 py-1.5 rounded-lg qr-mono text-xs outline-none" style="background: var(--qr-input-bg); border: 1px solid var(--qr-card-border); color: var(--qr-ink);" />
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <span style="color: var(--qr-ink-muted);">月度预算参考 (USD)</span>
+                <div class="flex items-center gap-1.5">
+                  <input id="input-oai-budget" type="number" min="5" max="1000" step="5" value="50" class="w-20 px-2 py-1 rounded-md qr-mono text-right outline-none" style="background: var(--qr-input-bg); border: 1px solid var(--qr-card-border); color: var(--qr-ink);" />
+                  <span class="qr-mono" style="color: var(--qr-ink-dim);">USD</span>
+                </div>
+              </div>
+            </div>
+
+            <button id="btn-save-settings" class="w-full py-1.5 rounded-lg font-medium text-xs transition" style="background: var(--qr-healthy); color: #091315;">
+              保存并测试连接
+            </button>
+            <div id="save-toast" class="hidden text-center qr-mono text-xs" style="color: var(--qr-healthy);">✓ 已加密写入凭据库并更新预算水位</div>
+          </div>
+
+          <!-- Behavior Preferences -->
+          <div class="qr-card rounded-xl p-3 space-y-2 text-xs">
+            <div class="font-medium" style="color: var(--qr-ink-muted);">后台与边缘行为</div>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span>随 Windows 后台静默自启</span>
+              <input type="checkbox" checked class="accent-teal-400" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span>全屏游戏 / 视频时自动隐身</span>
+              <input type="checkbox" checked class="accent-teal-400" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span>5h 窗口剩余 &lt; 15% 发送气泡提醒</span>
+              <input type="checkbox" checked class="accent-teal-400" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Drawer Footer -->
+        <div class="px-4 py-2 flex items-center justify-between text-xs shrink-0 qr-mono" style="border-top: 1px solid var(--qr-card-border); color: var(--qr-ink-dim);">
+          <span id="footer-sync">已同步 · 3m 周期</span>
+          <span id="footer-mem">常驻 ~42 MB · 后台运行</span>
+        </div>
+      </aside>
+
+      <!-- =========================================================
+           3. SIMULATED WINDOWS 11 TASKBAR & SYSTEM TRAY
+         ========================================================= -->
+      <div class="absolute bottom-0 inset-x-0 h-11 px-4 flex items-center justify-between z-20" style="background: var(--qr-taskbar-bg); backdrop-filter: blur(20px); border-top: 1px solid var(--qr-taskbar-border); color: var(--qr-ink);">
+        <div class="flex items-center gap-3 text-xs opacity-75">
+          <span class="w-4 h-4 rounded-sm bg-sky-500/80 inline-block"></span>
+          <span class="hidden sm:inline" style="color: var(--qr-ink-muted);">主程序不占任务栏（skip_taskbar: true），仅驻留托盘与屏幕边缘</span>
+        </div>
+
+        <!-- System Tray Area -->
+        <div class="relative flex items-center gap-3">
+          <div id="tray-btn" class="group relative flex items-center gap-1.5 px-2 py-1 rounded-md cursor-pointer transition" style="background: var(--qr-badge-bg);">
+            <span id="tray-dot" class="w-2 h-2 rounded-full" style="background: var(--qr-healthy);"></span>
+            <span class="text-xs qr-mono">QR</span>
+            <!-- Tray Hover Tooltip -->
+            <div id="tray-tooltip" class="hidden group-hover:block absolute bottom-10 right-0 w-72 p-2.5 rounded-lg text-xs shadow-xl pointer-events-none qr-mono" style="background: var(--qr-glass); border: 1px solid var(--qr-glass-edge); color: var(--qr-ink);">
+              <div class="font-semibold mb-1">QuotaRim · 后台监控中</div>
+              <div id="tray-tooltip-body" style="color: var(--qr-ink-muted);"></div>
+            </div>
+          </div>
+          <span id="clock-readout" class="text-xs qr-mono" style="color: var(--qr-ink-muted);">17:52</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Design Annotations -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-1">
+        <div class="font-semibold text-[var(--foreground)]">1. 10px 边缘微光丝</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">折叠后仅占屏幕边缘 10–12px 宽度，按从上到下顺序对应 5 个服务商健康丝，余光即可感知 5h 限额是否变黄/变红。</p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-1">
+        <div class="font-semibold text-[var(--foreground)]">2. 双轨计时进度条</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">主轨带 5 等分小时刻度直显 5h 滚动窗口与倒计时；紧贴其下的 3px 副轨直显 7d 周限额水位，避免“5h 未满但周限额见底”的盲区。</p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-1">
+        <div class="font-semibold text-[var(--foreground)]">3. 零打扰后台常驻</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">启动直接静默进入系统托盘 + 屏幕边缘；展开采用 <code class="qr-mono">WS_EX_NOACTIVATE</code> 不抢占 IDE 输入焦点，鼠标离开 260ms 自动收起。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Interactive Mock Data & Scenarios
+    // =========================================================================
+    const SCENARIOS = {
+      normal: {
+        subscriptions: [
+          {
+            id: 'gpt', name: 'GPT / Codex', dot: '#10b981', plan: 'Plus',
+            primary: { label: '5h 窗口', remain: 78, resetSec: 8058, limited: false },
+            secondary: { label: '7d 周限', remain: 58, resetLabel: '周四重置' },
+            buckets: null
+          },
+          {
+            id: 'agy', name: 'Antigravity', dot: '#60a5fa', plan: 'AI Pro',
+            primary: { label: '5h 窗口', remain: 64, resetSec: 5210, limited: false },
+            secondary: { label: '7d 周限', remain: 71, resetLabel: '周一重置' },
+            buckets: [
+              { name: 'Gemini 模型池', remain5h: 64, remain7d: 71 },
+              { name: '第三方模型池', remain5h: 82, remain7d: 88 }
+            ]
+          }
+        ],
+        apis: [
+          {
+            id: 'deepseek', name: 'DeepSeek API', dot: '#38bdf8', badge: 'Prepaid',
+            mode: 'wallet', currency: '¥', total: 84.20, toppedUp: 80.00, granted: 4.20,
+            available: true, warnThreshold: 15
+          },
+          {
+            id: 'openai_api', name: 'OpenAI API', dot: '#14b8a6', badge: 'Admin Costs',
+            mode: 'budget', currency: '$', spent: 18.42, todayDelta: 1.35, budget: 50.00,
+            available: true
+          }
+        ]
+      },
+      warning: {
+        subscriptions: [
+          {
+            id: 'gpt', name: 'GPT / Codex', dot: '#10b981', plan: 'Plus',
+            primary: { label: '5h 窗口', remain: 19, resetSec: 4680, limited: false },
+            secondary: { label: '7d 周限', remain: 34, resetLabel: '周四重置' },
+            buckets: null
+          },
+          {
+            id: 'agy', name: 'Antigravity', dot: '#60a5fa', plan: 'AI Pro',
+            primary: { label: '5h 窗口', remain: 24, resetSec: 3125, limited: false },
+            secondary: { label: '7d 周限', remain: 28, resetLabel: '周一重置' },
+            buckets: [
+              { name: 'Gemini 模型池', remain5h: 24, remain7d: 28 },
+              { name: '第三方模型池', remain5h: 51, remain7d: 60 }
+            ]
+          }
+        ],
+        apis: [
+          {
+            id: 'deepseek', name: 'DeepSeek API', dot: '#38bdf8', badge: 'Prepaid',
+            mode: 'wallet', currency: '¥', total: 11.80, toppedUp: 11.80, granted: 0.00,
+            available: true, warnThreshold: 15
+          },
+          {
+            id: 'openai_api', name: 'OpenAI API', dot: '#14b8a6', badge: 'Admin Costs',
+            mode: 'budget', currency: '$', spent: 39.60, todayDelta: 6.40, budget: 50.00,
+            available: true
+          }
+        ]
+      },
+      limited: {
+        subscriptions: [
+          {
+            id: 'gpt', name: 'GPT / Codex', dot: '#10b981', plan: 'Plus',
+            primary: { label: '5h 窗口', remain: 0, resetSec: 2534, limited: true },
+            secondary: { label: '7d 周限', remain: 22, resetLabel: '周四重置' },
+            buckets: null
+          },
+          {
+            id: 'agy', name: 'Antigravity', dot: '#60a5fa', plan: 'AI Pro',
+            primary: { label: '5h 窗口', remain: 8, resetSec: 1890, limited: false },
+            secondary: { label: '7d 周限', remain: 14, resetLabel: '周一重置' },
+            buckets: [
+              { name: 'Gemini 模型池', remain5h: 8, remain7d: 14 },
+              { name: '第三方模型池', remain5h: 45, remain7d: 52 }
+            ]
+          }
+        ],
+        apis: [
+          {
+            id: 'deepseek', name: 'DeepSeek API', dot: '#38bdf8', badge: 'Prepaid',
+            mode: 'wallet', currency: '¥', total: 4.15, toppedUp: 4.15, granted: 0.00,
+            available: true, warnThreshold: 15
+          },
+          {
+            id: 'openai_api', name: 'OpenAI API', dot: '#14b8a6', badge: 'Admin Costs',
+            mode: 'budget', currency: '$', spent: 48.90, todayDelta: 9.20, budget: 50.00,
+            available: true
+          }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // App State
+    // =========================================================================
+    let currentScenario = 'normal';
+    let data = structuredClone(SCENARIOS.normal);
+    let dockSide = 'right';
+    let appTheme = 'dark';
+    let isDrawerOpen = true;
+    let isPinned = false;
+    let isSettingsOpen = false;
+    let expandedBucketIds = new Set();
+    let enterTimer = null;
+    let leaveTimer = null;
+    let secondsSinceSync = 12;
+
+    const stage = document.getElementById('desktop-stage');
+    const drawer = document.getElementById('hud-drawer');
+    const railHitbox = document.getElementById('edge-rail-hitbox');
+    const railEl = document.getElementById('edge-rail');
+    const collapsedHint = document.getElementById('collapsed-hint');
+    const stateIndicator = document.getElementById('state-indicator');
+    const btnToggleDrawer = document.getElementById('btn-toggle-drawer');
+
+    // =========================================================================
+    // Helpers
+    // =========================================================================
+    function getHealthLevel(remainPct, isLimited = false) {
+      if (isLimited || remainPct <= 10) return 'critical';
+      if (remainPct <= 32) return 'caution';
+      return 'healthy';
+    }
+
+    function getStatusColorVar(level) {
+      if (level === 'critical') return 'var(--qr-critical)';
+      if (level === 'caution') return 'var(--qr-caution)';
+      return 'var(--qr-healthy)';
+    }
+
+    function getStatusSoftVar(level) {
+      if (level === 'critical') return 'var(--qr-critical-soft)';
+      if (level === 'caution') return 'var(--qr-caution-soft)';
+      return 'var(--qr-healthy-soft)';
+    }
+
+    function formatCountdown(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+      return `${m}m ${String(sec).padStart(2, '0')}s`;
+    }
+
+    // =========================================================================
+    // Render All Components
+    // =========================================================================
+    function renderAll() {
+      renderSubscriptions();
+      renderApis();
+      renderRailFilaments();
+      renderTraySummary();
+      updateDockVisuals();
+      updateControlHighlights();
+    }
+
+    function renderSubscriptions() {
+      const container = document.getElementById('subscription-list');
+      container.innerHTML = '';
+
+      data.subscriptions.forEach((sub) => {
+        const p = sub.primary;
+        const s = sub.secondary;
+        const remainingPct = p.limited ? 0 : Math.min(100, Math.max(0, p.remain));
+        const effectiveRemain = s ? Math.min(p.remain, s.remain) : p.remain;
+        const level = getHealthLevel(effectiveRemain, p.limited);
+        const color = getStatusColorVar(level);
+        const soft = getStatusSoftVar(level);
+        const hasBuckets = Array.isArray(sub.buckets) && sub.buckets.length > 0;
+        const isExpanded = expandedBucketIds.has(sub.id);
+
+        const card = document.createElement('div');
+        card.className = 'qr-card rounded-xl p-3 space-y-2' + (hasBuckets ? ' cursor-pointer' : '');
+
+        // Weekly bottleneck warning
+        const weeklyBottleneck = s && s.remain < p.remain;
+        const sLevel = s ? getHealthLevel(s.remain) : 'healthy';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full shrink-0 ${level === 'critical' ? 'qr-pulse-critical' : ''}" style="background: ${sub.dot};"></span>
+              <span class="text-xs font-semibold truncate">${sub.name}</span>
+              <span class="text-xs px-1.5 py-0.5 rounded qr-mono shrink-0" style="background: var(--qr-badge-bg); color: var(--qr-ink-muted);">${sub.plan}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${
+                p.limited
+                  ? `<span class="text-xs px-1.5 py-0.5 rounded font-medium qr-mono" style="background: ${soft}; color: ${color};">5h 已限流</span>`
+                  : `<span class="text-xs font-semibold qr-mono" style="color: ${color};">剩余 ${remainingPct}%</span>`
+              }
+              ${hasBuckets ? `<span class="text-xs qr-mono transition-transform ${isExpanded ? 'rotate-90' : ''}" style="color: var(--qr-ink-dim);">▸</span>` : ''}
+            </div>
+          </div>
+
+          <!-- Dual-Track Chronometer Bar -->
+          <div class="space-y-1.5">
+            <!-- Primary 5h Track with 5-hour ruler ticks -->
+            <div class="flex items-center gap-2">
+              <span class="text-xs qr-mono w-11 shrink-0" style="color: var(--qr-ink-muted);">${p.label}</span>
+              <div class="relative flex-1 h-[7px] rounded-full overflow-hidden" style="background: var(--qr-track-bg);">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${remainingPct}%; background: ${color};"></div>
+                <div class="absolute inset-0 qr-ticks-5h pointer-events-none"></div>
+              </div>
+              <span data-countdown-id="${sub.id}" class="text-xs qr-mono w-[58px] text-right shrink-0" style="color: ${p.limited ? color : 'var(--qr-ink-muted)'};">↻ ${formatCountdown(p.resetSec)}</span>
+            </div>
+
+            ${
+              s
+                ? `
+            <!-- Secondary 7d Track -->
+            <div class="flex items-center gap-2">
+              <span class="text-xs qr-mono w-11 shrink-0" style="color: ${weeklyBottleneck ? getStatusColorVar(sLevel) : 'var(--qr-ink-dim)'};">${s.label}</span>
+              <div class="relative flex-1 h-[4px] rounded-full overflow-hidden" style="background: var(--qr-track-bg);">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${s.remain}%; background: ${weeklyBottleneck ? getStatusColorVar(sLevel) : 'var(--qr-ink-muted)'}; opacity: ${weeklyBottleneck ? '0.95' : '0.55'};"></div>
+              </div>
+              <span class="text-xs qr-mono w-[58px] text-right shrink-0" style="color: var(--qr-ink-dim);">余 ${s.remain}%</span>
+            </div>`
+                : ''
+            }
+          </div>
+
+          ${
+            hasBuckets && isExpanded
+              ? `
+          <div class="pt-2 mt-1 space-y-1.5" style="border-top: 1px dashed var(--qr-card-border);">
+            ${sub.buckets
+              .map((b) => {
+                const bColor = getStatusColorVar(getHealthLevel(b.remain5h));
+                return `
+                  <div class="flex items-center justify-between text-xs qr-mono">
+                    <span style="color: var(--qr-ink-muted);">${b.name}</span>
+                    <div class="flex items-center gap-2">
+                      <span style="color: ${bColor};">5h 余 ${b.remain5h}%</span>
+                      ${b.remain7d !== null ? `<span style="color: var(--qr-ink-dim);">7d 余 ${b.remain7d}%</span>` : ''}
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>`
+              : ''
+          }
+        `;
+
+        if (hasBuckets) {
+          card.addEventListener('click', () => {
+            if (expandedBucketIds.has(sub.id)) expandedBucketIds.delete(sub.id);
+            else expandedBucketIds.add(sub.id);
+            renderSubscriptions();
+          });
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function renderApis() {
+      const container = document.getElementById('api-list');
+      container.innerHTML = '';
+
+      data.apis.forEach((api) => {
+        const card = document.createElement('div');
+        card.className = 'qr-card rounded-xl p-3 space-y-1.5';
+
+        if (api.mode === 'wallet') {
+          const level = api.total <= 5 ? 'critical' : api.total <= api.warnThreshold ? 'caution' : 'healthy';
+          const color = getStatusColorVar(level);
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background: ${api.dot};"></span>
+                <span class="text-xs font-semibold truncate">${api.name}</span>
+                <span class="text-xs px-1.5 py-0.5 rounded qr-mono shrink-0" style="background: var(--qr-badge-bg); color: var(--qr-ink-muted);">${api.badge}</span>
+              </div>
+              <span class="text-sm font-semibold qr-mono" style="color: ${color};">${api.currency}${api.total.toFixed(2)}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs qr-mono" style="color: var(--qr-ink-dim);">
+              <span>充值 ${api.currency}${api.toppedUp.toFixed(2)} · 赠送 ${api.currency}${api.granted.toFixed(2)}</span>
+              <span style="color: ${color};">${level === 'healthy' ? '余额充足' : level === 'caution' ? '偏低预警' : '即将耗尽'}</span>
+            </div>
+          `;
+        } else {
+          const usedPct = Math.min(100, Math.round((api.spent / api.budget) * 100));
+          const remainPct = Math.max(0, 100 - usedPct);
+          const level = getHealthLevel(remainPct);
+          const color = getStatusColorVar(level);
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background: ${api.dot};"></span>
+                <span class="text-xs font-semibold truncate">${api.name}</span>
+                <span class="text-xs px-1.5 py-0.5 rounded qr-mono shrink-0" style="background: var(--qr-badge-bg); color: var(--qr-ink-muted);">${api.badge}</span>
+              </div>
+              <span class="text-sm font-semibold qr-mono" style="color: ${color};">${api.currency}${api.spent.toFixed(2)}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs qr-mono shrink-0" style="color: var(--qr-ink-muted);">预算 ${api.currency}${api.budget.toFixed(0)}</span>
+              <div class="flex-1 h-[5px] rounded-full overflow-hidden" style="background: var(--qr-track-bg);">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${usedPct}%; background: ${color};"></div>
+              </div>
+              <span class="text-xs qr-mono shrink-0" style="color: var(--qr-ink-dim);">${usedPct}%</span>
+            </div>
+            <div class="flex items-center justify-between text-xs qr-mono" style="color: var(--qr-ink-dim);">
+              <span>今日 +${api.currency}${api.todayDelta.toFixed(2)}</span>
+              <span>剩余预算 ${api.currency}${Math.max(0, api.budget - api.spent).toFixed(2)}</span>
+            </div>
+          `;
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function renderRailFilaments() {
+      const container = document.getElementById('rail-filaments');
+      container.innerHTML = '';
+
+      const items = [
+        ...data.subscriptions.map((s) => ({
+          name: s.name,
+          level: getHealthLevel(s.secondary ? Math.min(s.primary.remain, s.secondary.remain) : s.primary.remain, s.primary.limited)
+        })),
+        { divider: true },
+        ...data.apis.map((a) => ({
+          name: a.name,
+          level: a.mode === 'wallet'
+            ? (a.total <= 5 ? 'critical' : a.total <= a.warnThreshold ? 'caution' : 'healthy')
+            : getHealthLevel(Math.max(0, 100 - (a.spent / a.budget) * 100))
+        }))
+      ];
+
+      let worst = 'healthy';
+      items.forEach((item) => {
+        if (item.divider) {
+          const hr = document.createElement('div');
+          hr.className = 'w-[6px] h-[1px] my-[1px] opacity-30';
+          hr.style.background = 'var(--qr-ink)';
+          container.appendChild(hr);
+          return;
+        }
+        if (item.level === 'critical') worst = 'critical';
+        else if (item.level === 'caution' && worst !== 'critical') worst = 'caution';
+
+        const bar = document.createElement('span');
+        bar.className = 'w-[3px] h-[15px] rounded-full transition-colors duration-300' + (item.level === 'critical' ? ' qr-pulse-critical' : '');
+        bar.style.background = getStatusColorVar(item.level);
+        bar.title = item.name;
+        container.appendChild(bar);
+      });
+
+      document.getElementById('tray-dot').style.background = getStatusColorVar(worst);
+    }
+
+    function renderTraySummary() {
+      const gpt = data.subscriptions[0];
+      const agy = data.subscriptions[1];
+      const ds = data.apis[0];
+      const oai = data.apis[1];
+      document.getElementById('tray-tooltip-body').innerHTML = `
+        <div>GPT 5h: ${gpt.primary.limited ? '已限流' : '余 ' + gpt.primary.remain + '%'} (${formatCountdown(gpt.primary.resetSec)})</div>
+        <div>Antigravity 5h: 余 ${agy.primary.remain}% · 7d 余 ${agy.secondary.remain}%</div>
+        <div>DeepSeek: ¥${ds.total.toFixed(2)} · OpenAI: $${oai.spent.toFixed(2)}/$${oai.budget.toFixed(0)}</div>
+      `;
+    }
+
+    // =========================================================================
+    // Edge-Docking State Machine (140ms Dwell / 260ms Exit Hysteresis)
+    // =========================================================================
+    function setDrawerOpen(open) {
+      isDrawerOpen = open;
+      if (open) {
+        drawer.classList.remove('qr-drawer-hidden');
+        drawer.classList.add('qr-drawer-visible');
+        collapsedHint.classList.add('hidden');
+        btnToggleDrawer.textContent = '收起为边缘胶囊';
+        stateIndicator.textContent = isPinned ? '状态: 已钉选固定' : '状态: 悬浮展开';
+      } else {
+        drawer.classList.remove('qr-drawer-visible');
+        drawer.classList.add('qr-drawer-hidden');
+        collapsedHint.classList.remove('hidden');
+        btnToggleDrawer.textContent = '展开悬浮面板';
+        stateIndicator.textContent = '状态: 边缘胶囊常驻 (低内存)';
+      }
+    }
+
+    function updateDockVisuals() {
+      stage.classList.toggle('qr-dock-right', dockSide === 'right');
+      stage.classList.toggle('qr-dock-left', dockSide === 'left');
+
+      if (dockSide === 'right') {
+        railHitbox.style.right = '0';
+        railHitbox.style.left = 'auto';
+        railHitbox.style.padding = '14px 0 14px 10px';
+        railEl.classList.remove('rounded-r-xl');
+        railEl.classList.add('rounded-l-xl');
+        drawer.style.right = '12px';
+        drawer.style.left = 'auto';
+        collapsedHint.style.right = '26px';
+        collapsedHint.style.left = 'auto';
+        document.getElementById('hint-arrow').textContent = '→';
+      } else {
+        railHitbox.style.left = '0';
+        railHitbox.style.right = 'auto';
+        railHitbox.style.padding = '14px 10px 14px 0';
+        railEl.classList.remove('rounded-l-xl');
+        railEl.classList.add('rounded-r-xl');
+        drawer.style.left = '12px';
+        drawer.style.right = 'auto';
+        collapsedHint.style.left = '26px';
+        collapsedHint.style.right = 'auto';
+        document.getElementById('hint-arrow').textContent = '←';
+      }
+    }
+
+    function scheduleOpen() {
+      clearTimeout(leaveTimer);
+      if (isDrawerOpen) return;
+      clearTimeout(enterTimer);
+      enterTimer = setTimeout(() => setDrawerOpen(true), 140);
+    }
+
+    function scheduleClose() {
+      clearTimeout(enterTimer);
+      if (isPinned) return;
+      clearTimeout(leaveTimer);
+      leaveTimer = setTimeout(() => setDrawerOpen(false), 260);
+    }
+
+    railHitbox.addEventListener('mouseenter', scheduleOpen);
+    railHitbox.addEventListener('mouseleave', scheduleClose);
+    railHitbox.addEventListener('click', () => setDrawerOpen(true));
+    drawer.addEventListener('mouseenter', () => { clearTimeout(leaveTimer); });
+    drawer.addEventListener('mouseleave', scheduleClose);
+
+    // =========================================================================
+    // Toolbar & Drawer Controls
+    // =========================================================================
+    function updateControlHighlights() {
+      document.querySelectorAll('.ctrl-dock').forEach((btn) => {
+        const active = btn.dataset.dock === dockSide;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+      document.querySelectorAll('.ctrl-theme').forEach((btn) => {
+        const active = btn.dataset.theme === appTheme;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+      document.querySelectorAll('.ctrl-scenario').forEach((btn) => {
+        const active = btn.dataset.scenario === currentScenario;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+
+      const pinBtn = document.getElementById('btn-pin');
+      pinBtn.style.background = isPinned ? 'var(--qr-healthy-soft)' : 'transparent';
+      pinBtn.style.color = isPinned ? 'var(--qr-healthy)' : 'var(--qr-ink)';
+      pinBtn.style.opacity = isPinned ? '1' : '0.75';
+    }
+
+    document.querySelectorAll('.ctrl-dock').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        dockSide = btn.dataset.dock;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.ctrl-theme').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appTheme = btn.dataset.theme;
+        stage.dataset.appTheme = appTheme;
+        updateControlHighlights();
+      });
+    });
+
+    document.querySelectorAll('.ctrl-scenario').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentScenario = btn.dataset.scenario;
+        data = structuredClone(SCENARIOS[currentScenario]);
+        // Preserve custom OpenAI budget if user modified it
+        const customBudget = parseFloat(document.getElementById('input-oai-budget').value);
+        if (!Number.isNaN(customBudget) && customBudget > 0) {
+          data.apis[1].budget = customBudget;
+        }
+        renderAll();
+      });
+    });
+
+    btnToggleDrawer.addEventListener('click', () => {
+      if (isDrawerOpen) {
+        isPinned = false;
+        setDrawerOpen(false);
+      } else {
+        setDrawerOpen(true);
+      }
+      updateControlHighlights();
+    });
+
+    document.getElementById('btn-pin').addEventListener('click', () => {
+      isPinned = !isPinned;
+      stateIndicator.textContent = isPinned ? '状态: 已钉选固定' : '状态: 悬浮展开';
+      updateControlHighlights();
+    });
+
+    function toggleSettings(show) {
+      isSettingsOpen = show;
+      document.getElementById('view-dashboard').classList.toggle('hidden', show);
+      document.getElementById('view-settings').classList.toggle('hidden', !show);
+      const sBtn = document.getElementById('btn-settings');
+      sBtn.style.background = show ? 'var(--qr-badge-bg)' : 'transparent';
+    }
+
+    document.getElementById('btn-settings').addEventListener('click', () => toggleSettings(!isSettingsOpen));
+    document.getElementById('btn-quick-add-api').addEventListener('click', () => toggleSettings(true));
+    document.getElementById('btn-back-dashboard').addEventListener('click', () => toggleSettings(false));
+
+    document.getElementById('btn-save-settings').addEventListener('click', () => {
+      const budget = parseFloat(document.getElementById('input-oai-budget').value);
+      if (!Number.isNaN(budget) && budget >= 5) {
+        data.apis[1].budget = budget;
+        renderApis();
+        renderRailFilaments();
+        renderTraySummary();
+      }
+      const toast = document.getElementById('save-toast');
+      toast.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toggleSettings(false);
+      }, 950);
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', () => {
+      const icon = document.getElementById('icon-refresh');
+      icon.classList.add('qr-spinning');
+      secondsSinceSync = 0;
+      document.getElementById('footer-sync').textContent = '正在刷新 5 个源…';
+      setTimeout(() => {
+        icon.classList.remove('qr-spinning');
+        document.getElementById('footer-sync').textContent = '刚刚更新 · 3m 周期';
+      }, 650);
+    });
+
+    document.getElementById('tray-btn').addEventListener('click', () => {
+      setDrawerOpen(!isDrawerOpen);
+    });
+
+    // Live 1s countdown timer for 5h reset timers & sync text (in-place text updates, zero DOM thrashing)
+    setInterval(() => {
+      data.subscriptions.forEach((s) => {
+        if (s.primary.resetSec > 0) s.primary.resetSec -= 1;
+        const el = document.querySelector(`[data-countdown-id="${s.id}"]`);
+        if (el) el.textContent = `↻ ${formatCountdown(s.primary.resetSec)}`;
+      });
+      secondsSinceSync += 1;
+      document.getElementById('footer-sync').textContent =
+        secondsSinceSync < 5 ? '刚刚更新 · 3m 周期' : `更新于 ${secondsSinceSync}s 前 · 3m 周期`;
+    }, 1000);
+
+    // Initial Render
+    renderAll();
+  </script>
+</body>
+</html>

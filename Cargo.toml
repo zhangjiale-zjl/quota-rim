@@ -1,0 +1,10 @@
+[workspace]
+members = ["src/core", "src-tauri"]
+resolver = "2"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+
+[profile.dev]
+debug = 0

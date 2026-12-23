@@ -1,0 +1,25 @@
+dockSide = "right"
+dockYRatio = 0.5
+displayMode = "minimal"
+themeId = "liquid-glass"
+language = "auto"
+pollSeconds = 180
+apiPollSeconds = 300
+hideFullscreen = true
+notifications = true
+lockPosition = false
+shortcutEnabled = true
+deepseekWarning = 15.0
+deepseekCritical = 5.0
+explicitSources = true
+codexAccount = "local"
+enabled = []
+providerOrder = ["gpt", "agy", "deepseek", "openai_api"]
+sortMode = "custom"
+
+# Optional preferences
+# fullPanelHeight = 680
+# openaiMonthlyBudgetUsd = 50.0
+# proxyUrl = "http://127.0.0.1:7897"
+# agyPath = 'C:\Tools\agy.exe'
+# codexPath = 'C:\Users\example\.codex\auth.json'
